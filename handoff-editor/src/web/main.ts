@@ -1,6 +1,6 @@
 import type { Hunk } from "../core/diff";
 import type { Offer } from "../core/patterns";
-import { AppState, Approval, FinishRequest, Mode, MODELS, OneOffResult, Proposal } from "../shared";
+import { AppState, Approval, DEFAULT_FILE, FinishRequest, Mode, MODELS, OneOffResult, Proposal } from "../shared";
 import { api, ApiError, chat, KEY_NOTE } from "./api";
 import { $, ask, el, markdown } from "./dom";
 import { Editor } from "./editor";
@@ -316,6 +316,11 @@ async function loadFiles() {
   renderTree();
 }
 
+/** Shows the project's main page, if it has one and nothing else is open. */
+const openDefault = () => guard(async () => {
+  if (!editor.active && files.includes(DEFAULT_FILE)) await editor.open(DEFAULT_FILE);
+});
+
 function renderTree() {
   const query = $<HTMLInputElement>("filter").value.trim().toLowerCase();
   const button = (path: string, label: string) =>
@@ -389,6 +394,7 @@ const folderHost = (): FolderHost => ({
     log.replaceChildren();
     await loadFiles();
     render();
+    await openDefault();
   },
   current: () => editor.active && { path: editor.active.path, text: editor.active.state.doc.toString() },
   filesAdded: loadFiles,
@@ -446,4 +452,5 @@ void guard(async () => {
   editor.setAi(state.mode !== "manual");
   render();
   await loadFiles();
+  await openDefault();
 });

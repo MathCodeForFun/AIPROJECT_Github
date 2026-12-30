@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { describe, Route, Session } from "../server/session";
-import type { AppState, ChatEvent, Selection } from "../shared";
+import { AppState, ChatEvent, DEFAULT_FILE, Selection } from "../shared";
 import { BrowserFiles, PickedFolder } from "./files";
 import { STARTER } from "./starter";
 
@@ -19,13 +19,13 @@ export const KEY_NOTE = "The key is sent only to Claude. This page keeps it in m
 const browserFiles = { root: "Files in this browser", files: new BrowserFiles(localStorage) };
 const session = new Session(browserFiles, true);
 
-// Give first-time visitors something to try.
+// Give visitors something to try, once. "1" marks those who only got the older hello.js.
 const SEEN = "handoff:seen";
 const ready = (async () => {
   try {
-    if (localStorage.getItem(SEEN)) return;
-    localStorage.setItem(SEEN, "1");
-    await browserFiles.files.write("hello.js", STARTER, undefined, true);
+    if (localStorage.getItem(SEEN) === "2") return;
+    localStorage.setItem(SEEN, "2");
+    await browserFiles.files.write(DEFAULT_FILE, STARTER, undefined, true); // Never replaces a file that's already there.
   } catch {
     // The starter file isn't worth an error.
   }

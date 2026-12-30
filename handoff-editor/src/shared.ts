@@ -8,6 +8,9 @@ export type Effort = "low" | "medium" | "high" | "xhigh";
 export const MODELS = { "claude-opus-5-6": "Opus 5.6 (most capable)", "claude-sonnet-5-6": "Sonnet 5.6 (about half the price)" } as const;
 export type Model = keyof typeof MODELS;
 
+/** Opened by itself when a project has one at its top level. */
+export const DEFAULT_FILE = "index.html";
+
 export interface AppState {
   root: string;
   mode: Mode;

@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { Files, search } from "../src/core/files";
+import { findGaps } from "../src/core/gaps";
+import { EditMemory } from "../src/core/patterns";
 import { Session } from "../src/server/session";
 import type { ChatEvent, Proposal } from "../src/shared";
 import { BrowserFiles, clean, PickedFolder } from "../src/site/files";
+import { STARTER } from "../src/site/starter";
 import { fakeClaude, say, use } from "./fakeClaude";
 
 class FakeStorage {
@@ -118,6 +121,16 @@ test("full browser storage is explained", async () => {
   const storage = new FakeStorage();
   storage.full = true;
   await assert.rejects(new BrowserFiles(storage as unknown as Storage).write("a.js", "x", undefined), /storage is full/);
+});
+
+test("the starter file's two demos work", () => {
+  assert.equal(findGaps(STARTER).length, 1);
+  const memory = new EditMemory();
+  const once = STARTER.replace("Home page: draft", "Home page: done");
+  const twice = once.replace("About page: draft", "About page: done");
+  assert.equal(memory.observe(STARTER, once), undefined);
+  const lines = twice.split("\n");
+  assert.deepEqual(memory.observe(once, twice)?.candidates.map((i) => lines[i].trim()), ["<p>Contact page: draft</p>", "<p>Photo page: draft</p>"]);
 });
 
 test("paths can't leave the project", () => {

@@ -47,6 +47,8 @@ export interface GitHubChange {
 
 export interface AppState {
   root: string;
+  /** The id of the open project, if it's kept in someone's account. */
+  project?: string;
   /** Who is signed in, and which repository is open, if any. */
   github: { user?: string; repo?: string; branch?: string };
   mode: Mode;

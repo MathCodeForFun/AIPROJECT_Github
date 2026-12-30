@@ -286,7 +286,7 @@ function renderTabs() {
   $("welcome").hidden = has;
   $("run").hidden = !has || !runKind(editor.active!.path);
   $("conflict").hidden = editor.active?.conflict === undefined;
-  $("save-state").textContent = !has ? "" : editor.tabs.some((tab) => editor.unsaved(tab)) ? "Saving…" : state?.github.repo ? "Draft saved" : "Saved";
+  $("save-state").textContent = !has ? "" : editor.tabs.some((tab) => editor.unsaved(tab)) ? "Saving…" : state?.github.repo ? "Draft saved" : state?.project ? "Saved to your account" : "Saved";
   for (const button of $("tree").querySelectorAll<HTMLElement>("button[data-path]")) button.setAttribute("aria-current", String(button.dataset.path === editor.active?.path));
 }
 
@@ -532,11 +532,11 @@ window.addEventListener("beforeunload", (event) => {
   if (editor.tabs.some((tab) => editor.unsaved(tab))) event.preventDefault();
 });
 
-void startAccounts();
 void guard(async () => {
   state = await api<AppState>("state");
   editor.setAi(state.mode !== "manual");
   render();
   await loadFiles();
   await openDefault();
+  startAccounts(gitHubHost());
 });

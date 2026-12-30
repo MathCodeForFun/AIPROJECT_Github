@@ -5,6 +5,7 @@ import * as path from "node:path";
 import { UserError } from "../core/files";
 import type { ChatEvent } from "../shared";
 import { COMMAND_TIMEOUT_MS, runCommand } from "./command";
+import { draftsOnDisk } from "./drafts";
 import { Project } from "./project";
 import { describe, isRoute, Place, Session } from "./session";
 
@@ -31,7 +32,7 @@ export class EditorServer {
   private readonly session: Session;
 
   constructor(root: string, private readonly webDir: string) {
-    this.session = new Session(place(root));
+    this.session = new Session(place(root), false, draftsOnDisk());
     this.http = createServer((req, res) => {
       this.handle(req, res).catch((error) => this.fail(res, error));
     });

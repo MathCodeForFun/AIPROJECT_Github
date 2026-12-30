@@ -42,7 +42,13 @@ input:not([type=radio]), select, textarea { background: var(--raised); border: 1
 
 .top { grid-area: top; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 8px; background: var(--side); border-bottom: 1px solid var(--line); }
 #folder { justify-self: start; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-#settings { justify-self: end; }
+.top-end { justify-self: end; display: flex; align-items: center; }
+#commit { padding-block: 2px; }
+.steps { display: grid; gap: 10px; }
+.device-code { font-size: 22px; letter-spacing: 2px; user-select: all; }
+.changes { margin: 0; padding-left: 20px; max-height: 180px; overflow: auto; overflow-wrap: anywhere; }
+.changes b { color: var(--bad); }
+a { color: var(--accent); }
 .modes { display: flex; margin: 0; padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); }
 .modes span { display: block; padding: 2px 14px; border-radius: 5px; cursor: pointer; }
 .modes input { position: absolute; opacity: 0; }

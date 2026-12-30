@@ -5,7 +5,8 @@ import { findGaps } from "../src/core/gaps";
 import { EditMemory } from "../src/core/patterns";
 import { Session } from "../src/server/session";
 import type { ChatEvent, Proposal } from "../src/shared";
-import { BrowserFiles, clean, PickedFolder } from "../src/site/files";
+import { clean } from "../src/core/store";
+import { BrowserFiles, PickedFolder } from "../src/site/files";
 import { STARTER } from "../src/site/starter";
 import { fakeClaude, say, use } from "./fakeClaude";
 

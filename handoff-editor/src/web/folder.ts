@@ -15,7 +15,7 @@ export interface FolderHost {
 export async function openFolder(host: FolderHost) {
   await ask(
     "Open a folder",
-    [el("label", {}, "Full path", el("input", { name: "path", required: true, value: host.state.root, spellcheck: "false" })), el("p", {}, "This closes your open files and starts a new chat.")],
+    [el("label", {}, "Full path", el("input", { name: "path", required: true, value: host.state.github.repo ? "" : host.state.root, spellcheck: "false" })), el("p", {}, "This closes your open files and starts a new chat.")],
     "Open",
     async (form) => {
       await host.save();

@@ -6,6 +6,7 @@ import { api, ApiError, chat, KEY_NOTE } from "./api";
 import { $, ask, el, markdown } from "./dom";
 import { Editor } from "./editor";
 import { FolderHost, openFolder } from "./folder";
+import { GitHubHost, openCommit, openGitHub } from "./github";
 import { closeRun, runFile } from "./run";
 
 let state: AppState;
@@ -284,7 +285,7 @@ function renderTabs() {
   $("welcome").hidden = has;
   $("run").hidden = !has || !runKind(editor.active!.path);
   $("conflict").hidden = editor.active?.conflict === undefined;
-  $("save-state").textContent = !has ? "" : editor.tabs.some((tab) => editor.unsaved(tab)) ? "Saving…" : "Saved";
+  $("save-state").textContent = !has ? "" : editor.tabs.some((tab) => editor.unsaved(tab)) ? "Saving…" : state?.github.repo ? "Draft saved" : "Saved";
   for (const button of $("tree").querySelectorAll<HTMLElement>("button[data-path]")) button.setAttribute("aria-current", String(button.dataset.path === editor.active?.path));
 }
 
@@ -308,7 +309,9 @@ function renderComposer() {
 
 function render() {
   $("folder").textContent = state.root.split(/[\\/]/).filter(Boolean).at(-1) ?? state.root;
-  $("folder").title = `${state.root}\nOpen another folder`;
+  const { repo, branch } = state.github;
+  $("folder").title = `${repo ? `${repo} on GitHub, branch ${branch}` : state.root}\nOpen another folder`;
+  $("commit").hidden = !repo;
   for (const radio of document.querySelectorAll<HTMLInputElement>("#modes input")) radio.checked = radio.value === state.mode;
   document.title = `${$("folder").textContent} - Handoff`;
   renderComposer();
@@ -417,6 +420,19 @@ const folderHost = (): FolderHost => ({
   filesAdded: loadFiles,
 });
 
+const gitHubHost = (): GitHubHost => ({
+  ...folderHost(),
+  get state() {
+    return state; // It changes while the dialogs are open.
+  },
+  update: async (next) => {
+    state = next;
+    await Promise.all([editor.refresh(), loadFiles()]);
+    render();
+  },
+  say: (...content) => void add(el("div", { class: "step" }, ...content)),
+});
+
 let menuPath = "";
 function openFileMenu(path: string, x: number, y: number) {
   const menu = $("file-menu");
@@ -492,6 +508,8 @@ $("rename-file").onclick = () => ($("file-menu").hidePopover(), void renameFile(
 $("delete-file").onclick = () => ($("file-menu").hidePopover(), void deleteFile(menuPath));
 $("new-file").onclick = () => void newFile();
 $("folder").onclick = () => void openFolder(folderHost());
+$("github").onclick = () => void guard(() => openGitHub(gitHubHost()));
+$("commit").onclick = () => void guard(() => openCommit(gitHubHost()));
 $("settings").onclick = () => void openSettings();
 $("new-chat").onclick = () =>
   void guard(async () => {

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Files, UserError } from "../core/files";
 import { GapError } from "../core/gaps";
+import { Drafts, GitHub, GitHubFiles } from "../core/github";
 import { PathError } from "../core/secrets";
 import { AppState, ChatEvent, DEFAULT_MODEL, MODELS, Model, Service, serviceOf } from "../shared";
 import { Ai, AiError } from "./ai";
@@ -34,6 +35,14 @@ const bodies = {
     examples: z.array(z.object({ before: z.string(), after: z.string() })),
     lines: z.array(z.object({ line: z.number(), text: z.string() })),
   }),
+  githubSignIn: z.object({}),
+  githubCheck: z.object({}),
+  githubSignOut: z.object({}),
+  githubRepos: z.object({}),
+  githubOpen: z.object({ repo: z.string(), branch: z.string().trim() }),
+  githubChanges: z.object({}),
+  githubCommit: z.object({ message: z.string().trim().min(1), branch: z.string().trim().min(1) }),
+  githubDiscard: z.object({}),
 };
 export type Route = keyof typeof bodies;
 export const isRoute = (name: string): name is Route => Object.hasOwn(bodies, name);
@@ -48,16 +57,28 @@ export interface Place {
 
 /** One person's open project, settings and chat. The local server and the website both sit on top of this. */
 export class Session {
-  readonly state: AppState;
+  private readonly settings: Omit<AppState, "root" | "github"> = { mode: "assist", model: DEFAULT_MODEL, effort: "medium" };
   private readonly keys: Partial<Record<Service, string>> = {};
   private chat: Chat;
   private busy: AbortController | undefined;
   private readonly ai: Ai;
+  private readonly github: GitHub;
 
-  constructor(private place: Place, inBrowser = false) {
-    this.state = { root: place.root, mode: "assist", model: DEFAULT_MODEL, effort: "medium" };
+  constructor(private place: Place, inBrowser = false, private readonly drafts?: Drafts, githubClientId?: string) {
+    this.github = new GitHub(inBrowser, githubClientId);
     this.ai = new Ai((service) => this.keys[service], () => this.state, inBrowser);
     this.chat = this.freshChat();
+  }
+
+  get state(): AppState {
+    const { root, files } = this.place;
+    const open = files instanceof GitHubFiles ? { repo: files.repo, branch: files.branch } : {};
+    return { ...this.settings, root, github: { user: this.github.user, ...open } };
+  }
+
+  private repo(): GitHubFiles {
+    if (!(this.place.files instanceof GitHubFiles)) throw new UserError("Open a GitHub repository first.");
+    return this.place.files;
   }
 
   private freshChat() {
@@ -67,7 +88,6 @@ export class Session {
   open(place: Place): AppState {
     this.mustBeIdle();
     this.place = place;
-    this.state.root = place.root;
     this.chat = this.freshChat();
     return this.state;
   }
@@ -99,11 +119,11 @@ export class Session {
       case "mode":
         // Changing mode stops whatever the AI is doing in the old one.
         if (body.mode !== this.state.mode) this.busy?.abort();
-        this.state.mode = body.mode;
+        this.settings.mode = body.mode;
         return this.state;
       case "settings":
         this.mustBeIdle();
-        Object.assign(this.state, body);
+        Object.assign(this.settings, body);
         return this.state;
       case "key":
         // The key is for whichever service runs the chosen model.
@@ -129,6 +149,29 @@ export class Session {
         return this.work((signal) => this.chat.finish(body, this.state.mode, signal), gone);
       case "chat":
         return this.talk(body, emit, gone);
+      case "githubSignIn":
+        return this.github.signIn();
+      case "githubCheck":
+        return { wait: await this.github.check(), state: this.state };
+      case "githubSignOut":
+        this.github.signOut();
+        return this.state;
+      case "githubRepos":
+        return this.github.repos();
+      case "githubOpen": {
+        this.mustBeIdle();
+        const files = await GitHubFiles.open(this.github, body.repo, body.branch, this.drafts);
+        return this.open({ root: files.repo, files });
+      }
+      case "githubChanges":
+        return this.repo().changed();
+      case "githubCommit":
+        this.mustBeIdle();
+        return { ...(await this.repo().commit(body.message, body.branch)), state: this.state };
+      case "githubDiscard":
+        this.mustBeIdle();
+        await this.repo().discard();
+        return this.state;
     }
   }
 

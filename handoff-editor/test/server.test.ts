@@ -26,6 +26,7 @@ beforeEach(async () => {
   server = new EditorServer(root, root);
   await new Promise<void>((r) => server.http.listen(0, "127.0.0.1", r));
   url = `http://127.0.0.1:${(server.http.address() as AddressInfo).port}`;
+  await api("settings", { model: "claude-opus-5-6", effort: "medium" });
 });
 afterEach(async () => {
   server.http.closeAllConnections();

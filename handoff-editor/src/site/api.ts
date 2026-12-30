@@ -14,7 +14,7 @@ export class ApiError extends Error {
   }
 }
 
-export const KEY_NOTE = "The key is sent only to Claude. This page keeps it in memory and forgets it when you reload or close the page.";
+export const KEY_NOTE = "The key is sent only to the service it belongs to. This page keeps it in memory and forgets it when you reload or close the page.";
 
 const browserFiles = { root: "Files in this browser", files: new BrowserFiles(localStorage) };
 const session = new Session(browserFiles, true);

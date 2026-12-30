@@ -1,9 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import type { Effort, Model } from "../shared";
+import { Effort, Model, Service, serviceOf } from "../shared";
+import { AiError } from "./aiError";
+import { askOpenRouter } from "./openrouter";
 
-export type Message = Anthropic.Beta.Messages.BetaMessage;
+export { AiError };
+
+export type Message = Pick<Anthropic.Beta.Messages.BetaMessage, "content" | "stop_reason">;
 export type MessageParam = Anthropic.Beta.Messages.BetaMessageParam;
 export type Tool = Anthropic.Beta.Messages.BetaTool;
 export type ToolResult = Anthropic.Beta.Messages.BetaToolResultBlockParam;
@@ -14,16 +18,9 @@ export interface TurnEvents {
   restart(): void;
 }
 
-/** A problem worth showing to the user as it is. */
-export class AiError extends Error {
-  constructor(message: string, readonly needsKey = false) {
-    super(message);
-  }
-}
-
 export class Ai {
   constructor(
-    private readonly getKey: () => string | undefined,
+    private readonly getKey: (service: Service) => string | undefined,
     private readonly getSettings: () => { model: Model; effort: Effort },
     /** On the website each visitor types in their own key, so a key only ever sits in its owner's page. */
     private readonly inBrowser = false,
@@ -32,7 +29,7 @@ export class Ai {
   /** One question with an answer that must match `schema`. */
   async ask<T extends z.ZodType>(schema: T, system: string, content: string, signal: AbortSignal): Promise<z.infer<T>> {
     for (let attempt = 0; ; attempt++) {
-      const message = await this.send({ system, messages: [{ role: "user", content }], signal, format: betaZodOutputFormat(schema) });
+      const message = await this.send({ system, messages: [{ role: "user", content }], signal, schema });
       if (message.stop_reason === "end_turn") {
         const text = message.content.filter((b) => b.type === "text").at(-1)?.text ?? "";
         try {
@@ -57,7 +54,7 @@ export class Ai {
         checkStop(message);
       } catch (error) {
         // The SDK throws a plain error when tool input isn't valid JSON or the stream drops.
-        if (error instanceof AiError || error instanceof Anthropic.APIError || attempt >= 2) throw error;
+        if (signal.aborted || error instanceof AiError || error instanceof Anthropic.APIError || attempt >= 2) throw error;
         continue;
       }
       if (attempt >= 2) throw new AiError("The AI's answer kept coming back in the wrong format. Try again.");
@@ -69,11 +66,17 @@ export class Ai {
     messages: MessageParam[];
     signal: AbortSignal;
     tools?: Tool[];
-    format?: ReturnType<typeof betaZodOutputFormat>;
+    schema?: z.ZodType;
     onText?: (delta: string) => void;
   }): Promise<Message> {
-    const key = this.getKey();
     const { model, effort } = this.getSettings();
+    const service = serviceOf(model);
+    let key = this.getKey(service);
+    if (service === "openrouter") {
+      if (!this.inBrowser) key ??= process.env.OPENROUTER_API_KEY;
+      if (!key) throw new AiError("Handoff isn't connected to OpenRouter yet. You need a free API key.", true);
+      return askOpenRouter({ ...request, key, model, effort });
+    }
     if (this.inBrowser && !key) throw new AiError("Handoff isn't connected to Claude yet.", true);
     try {
       // Without a saved key, the SDK looks for ANTHROPIC_API_KEY or an `ant auth login` sign-in.
@@ -85,7 +88,7 @@ export class Ai {
             system: request.system,
             messages: request.messages,
             ...(request.tools && { tools: request.tools }),
-            output_config: { effort, ...(request.format && { format: request.format }) },
+            output_config: { effort, ...(request.schema && { format: betaZodOutputFormat(request.schema) }) },
             cache_control: { type: "ephemeral" },
             // If the model's safety checks decline a request, let another model try it.
             betas: ["server-side-fallback-2026-07-01"],

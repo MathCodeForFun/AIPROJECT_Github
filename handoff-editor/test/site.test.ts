@@ -149,6 +149,7 @@ test("the website's chat asks for a key, suggests changes and has no commands", 
   const files = new BrowserFiles(new FakeStorage() as unknown as Storage);
   await files.write("a.js", "var a = 1;\n", undefined);
   const session = new Session({ root: "Files in this browser", files }, true);
+  await session.run("settings", { model: "claude-opus-5-6", effort: "medium" }, () => {});
   const talk = async (text: string) => {
     const events: ChatEvent[] = [];
     await session.run("chat", { text }, (e) => events.push(e));

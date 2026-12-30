@@ -1,12 +1,13 @@
 import type { Hunk } from "../core/diff";
 import type { Offer } from "../core/patterns";
-import { AppState, Approval, DEFAULT_FILE, FinishRequest, Mode, MODELS, OneOffResult, Proposal } from "../shared";
+import { AppState, Approval, DEFAULT_FILE, FinishRequest, Mode, MODELS, OneOffResult, Proposal, SERVICES, serviceOf } from "../shared";
 import { api, ApiError, chat, KEY_NOTE } from "./api";
 import { $, ask, el, markdown } from "./dom";
 import { Editor } from "./editor";
 import { FolderHost, openFolder } from "./folder";
 
 let state: AppState;
+const service = () => SERVICES[serviceOf(state.model)];
 let files: string[] = [];
 let moreFiles = false;
 let working = false;
@@ -37,7 +38,7 @@ const note = (text: string) => add(el("div", { class: "step" }, text));
 
 function showProblem(text: string, needsKey = false) {
   const card = el("div", { class: "card bad", role: "alert" }, el("p", {}, text));
-  if (needsKey) card.append(el("div", { class: "row" }, el("button", { click: () => void connect() }, "Connect to Claude")));
+  if (needsKey) card.append(el("div", { class: "row" }, el("button", { click: () => void connect() }, `Connect to ${service().name}`)));
   add(card);
 }
 
@@ -354,9 +355,9 @@ function renderTree() {
 
 async function connect() {
   const done = await ask(
-    "Connect to Claude",
+    `Connect to ${service().name}`,
     [
-      el("p", {}, "Create an API key at platform.claude.com and paste it here. Requests are billed to that account."),
+      el("p", {}, service().keyHelp),
       el("label", {}, "API key", el("input", { name: "key", type: "password", autocomplete: "off", required: true })),
       el("p", {}, KEY_NOTE),
     ],
@@ -377,7 +378,7 @@ async function openSettings() {
     [
       el("label", {}, "Model", select("model", Object.entries(MODELS), state.model)),
       el("label", {}, "How hard the AI works", select("effort", [["low", "Low (fastest)"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Extra high (slowest, costs most)"]], state.effort)),
-      el("div", { class: "row" }, el("button", { type: "button", class: "quiet", click: () => ($<HTMLDialogElement>("dialog").close(), setTimeout(connect)) }, "Change API key")),
+      el("div", { class: "row" }, el("button", { type: "button", class: "quiet", click: () => ($<HTMLDialogElement>("dialog").close(), setTimeout(connect)) }, `Change ${service().name} key`)),
     ],
     "Save",
     async (form) => void (state = await api<AppState>("settings", Object.fromEntries(form))),

@@ -15,12 +15,18 @@ npm start -- "C:\path\to\your\project"
 
 Then open http://127.0.0.1:4317. You can switch folders later by clicking the folder name. Files save as you type.
 
-## Connect to Claude
+## Connect the chat
 
-You can edit without an account. The chat needs a Claude Console account, and requests are billed to it. Do one of these:
+You can edit without an account. The chat needs an API key from one of these services. Choose the model in **Settings**.
 
-- `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`
-- Paste an API key in **Settings > Change API key**. It is kept in memory and forgotten when Handoff stops.
+| Service | Cost | Good to know |
+|---|---|---|
+| [OpenRouter](https://openrouter.ai/settings/keys) (default) | Free models | You must be 18 or older. There is a daily limit, 50 requests for a new account, and one message can use several. |
+| [Claude](https://platform.claude.com) | Billed to your account | More capable. |
+
+Send a message and click **Connect**, or use the key button in **Settings**. The key is kept in memory and forgotten when Handoff stops.
+
+To stay connected on your own computer, set `OPENROUTER_API_KEY` before you start Handoff. For Claude, set `ANTHROPIC_API_KEY` or run `ant auth login` with the [ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart).
 
 ## Choose how much the AI does
 
@@ -51,17 +57,18 @@ The first form is replaced by code. The second keeps its markers, so you can fil
 
 **Point at code.** Select some lines before you send a message, and the chat sees which ones you mean.
 
-## What gets sent to Claude
+## What gets sent to the AI service
 
 - The chat sends your messages, your selection, the files it reads and the output of commands you approve.
 - Filling gaps and finishing an edit send the whole current file.
 - Files that usually hold secrets, such as `.env` and private keys, are never opened for the AI. A command you approve could still print one.
-- The default model, Claude Opus 5.6, needs an account with 30-day data retention.
-- If the model's safety checks decline a request, another Claude model may answer it.
+- Some free models may store what you send or use it for training. You can limit this in your OpenRouter privacy settings.
+- Claude Opus 5.6 needs an account with 30-day data retention.
+- If a Claude model's safety checks decline a request, another Claude model may answer it.
 
 ## Limits
 
-- Commands run with your permissions and aren't sandboxed, so read them before you approve. Your `ANTHROPIC_API_KEY` isn't passed to them.
+- Commands run with your permissions and aren't sandboxed, so read them before you approve. Your AI keys aren't passed to them.
 - Chats aren't saved. Reloading the page clears what you see, and stopping Handoff ends the conversation.
 - It opens UTF-8 text files up to 2 MB.
 
@@ -75,7 +82,7 @@ This makes `dist-site`, a version that runs entirely in the page. Upload that fo
 
 - Files are kept in the visitor's browser. In Chrome and Edge, visitors can open a real folder instead.
 - The AI can't run commands.
-- Each visitor pastes their own Claude API key, which goes only to Claude. Never put a key in the site's files, because anyone could read it.
+- Each visitor pastes their own API key, which goes only to the service it belongs to. Never put a key in the site's files, because anyone could read it.
 
 `dist-site/_headers` holds the site's security rules in Netlify's format. Another host may need them set up differently.
 

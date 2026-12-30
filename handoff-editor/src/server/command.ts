@@ -6,8 +6,8 @@ const MAX_OUTPUT = 30_000;
 export function runCommand(command: string, cwd: string, signal: AbortSignal, timeoutMs = COMMAND_TIMEOUT_MS): Promise<string> {
   return new Promise((resolve, reject) => {
     const windows = process.platform === "win32";
-    // Your Claude credentials aren't passed on, so a command can't print them back to the AI.
-    const { ANTHROPIC_API_KEY: _key, ANTHROPIC_AUTH_TOKEN: _token, ...env } = process.env;
+    // Your AI credentials aren't passed on, so a command can't print them back to the AI.
+    const { ANTHROPIC_API_KEY: _key, ANTHROPIC_AUTH_TOKEN: _token, OPENROUTER_API_KEY: _openRouter, ...env } = process.env;
     const child = spawn(command, { cwd, env, shell: true, windowsHide: true, detached: !windows, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";
     let dropped = 0;

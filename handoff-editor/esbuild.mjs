@@ -22,9 +22,9 @@ const inThePage = {
   },
 };
 
-// Netlify reads this file. The page may only talk to Claude.
+// Netlify reads this file. The page may only talk to the AI services.
 const siteHeaders = `/*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src https://api.anthropic.com; style-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src https://api.anthropic.com https://openrouter.ai; style-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
 `;
@@ -39,7 +39,7 @@ if (process.argv.includes("--site")) {
   await Promise.all([writeFile("dist-site/index.html", html), writeFile("dist-site/_headers", siteHeaders), copyFile("src/web/style.css", "dist-site/style.css")]);
 } else if (process.argv.includes("--tests")) {
   await rm("dist-test", { recursive: true, force: true });
-  await build({ ...node, entryPoints: ["test/unit.test.ts", "test/server.test.ts", "test/site.test.ts"], outdir: "dist-test", sourcemap: true });
+  await build({ ...node, entryPoints: ["test/unit.test.ts", "test/server.test.ts", "test/site.test.ts", "test/openrouter.test.ts"], outdir: "dist-test", sourcemap: true });
 } else {
   await rm("dist", { recursive: true, force: true });
   await Promise.all([

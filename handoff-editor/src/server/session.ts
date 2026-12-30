@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Files, UserError } from "../core/files";
 import { GapError } from "../core/gaps";
 import { PathError } from "../core/secrets";
-import { AppState, ChatEvent, MODELS, Model } from "../shared";
+import { AppState, ChatEvent, DEFAULT_MODEL, MODELS, Model, Service, serviceOf } from "../shared";
 import { Ai, AiError } from "./ai";
 import { Chat, Commands } from "./chat";
 
@@ -47,14 +47,14 @@ export interface Place {
 /** One person's open project, settings and chat. The local server and the website both sit on top of this. */
 export class Session {
   readonly state: AppState;
-  private key: string | undefined;
+  private readonly keys: Partial<Record<Service, string>> = {};
   private chat: Chat;
   private busy: AbortController | undefined;
   private readonly ai: Ai;
 
   constructor(private place: Place, inBrowser = false) {
-    this.state = { root: place.root, mode: "assist", model: "claude-opus-5-6", effort: "medium" };
-    this.ai = new Ai(() => this.key, () => this.state, inBrowser);
+    this.state = { root: place.root, mode: "assist", model: DEFAULT_MODEL, effort: "medium" };
+    this.ai = new Ai((service) => this.keys[service], () => this.state, inBrowser);
     this.chat = this.freshChat();
   }
 
@@ -97,7 +97,8 @@ export class Session {
         Object.assign(this.state, body);
         return this.state;
       case "key":
-        this.key = body.key;
+        // The key is for whichever service runs the chosen model.
+        this.keys[serviceOf(this.state.model)] = body.key;
         return;
       case "newChat":
         this.mustBeIdle();

@@ -18,6 +18,10 @@ export interface Files {
   /** Saves only if the file still holds `base`, so nobody's edits are overwritten by accident. */
   write(file: string, text: string, base: string | undefined, forUser?: boolean): Promise<void>;
   remove(file: string, base: string): Promise<void>;
+  /** For the user only, and for any kind of file. Never replaces another file. */
+  rename(from: string, to: string): Promise<void>;
+  /** For the user only, and for any kind of file. */
+  delete(file: string): Promise<void>;
 }
 
 export const SKIP = new Set(["node_modules", ".git", ".venv", "venv", "__pycache__", "dist", "build", "out", "target", ".next"]);
@@ -52,6 +56,9 @@ export function mustMatch(name: string, current: Loaded | undefined, base: strin
   if (current?.text !== (base === undefined ? undefined : normalizeEol(base))) throw new UserError(`${name} changed on disk in the meantime.`, 409);
 }
 
+export const notFound = (name: string) => new UserError(`${name} doesn't exist.`, 404);
+export const taken = (name: string) => new UserError(`${name} already exists.`, 409);
+export const blockedPath = () => new UserError("Part of that path is already a file.");
 export const tooBig = (name: string) => new UserError(`${name} is too big to open here (over 2 MB).`);
 
 export async function search(project: Files, query: string, limit: number): Promise<string[]> {

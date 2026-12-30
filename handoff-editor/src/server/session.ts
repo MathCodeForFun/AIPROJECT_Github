@@ -14,6 +14,8 @@ const bodies = {
   files: z.object({}),
   read: z.object({ path: file }),
   save: z.object({ path: file, text: z.string(), base: z.string().nullable() }),
+  rename: z.object({ from: file, to: file }),
+  delete: z.object({ path: file }),
   mode: z.object({ mode }),
   settings: z.object({ model: z.enum(Object.keys(MODELS) as [Model, ...Model[]]), effort: z.enum(["low", "medium", "high", "xhigh"]) }),
   key: z.object({ key: z.string().trim().min(1) }),
@@ -87,6 +89,13 @@ export class Session {
       }
       case "save":
         return this.place.files.write(body.path, body.text, body.base ?? undefined, true);
+      case "rename":
+        this.mustBeIdle(); // The AI may be partway through this file.
+        await this.place.files.rename(body.from, body.to);
+        return this.chat.renamed(body.from, body.to);
+      case "delete":
+        this.mustBeIdle();
+        return this.place.files.delete(body.path);
       case "mode":
         // Changing mode stops whatever the AI is doing in the old one.
         if (body.mode !== this.state.mode) this.busy?.abort();

@@ -189,9 +189,10 @@ function showProposal(first: Proposal) {
   const decide = (accept: boolean, hunks?: number[]) => () =>
     guard(async () => {
       await editor.saveAll();
-      render(await api<Proposal>("decide", { id: first.id, hunks, accept }));
+      const p = await api<Proposal>("decide", { id: first.id, hunks, accept });
+      render(p);
       if (!accept) return;
-      await editor.refresh(first.path);
+      await editor.refresh(p.path); // The file may have been renamed since.
       if (first.isNew) await loadFiles();
     });
 
@@ -327,8 +328,19 @@ const openDefault = () => guard(async () => {
 
 function renderTree() {
   const query = $<HTMLInputElement>("filter").value.trim().toLowerCase();
-  const button = (path: string, label: string) =>
-    el("button", { "data-path": path, title: path, "aria-current": String(path === editor.active?.path), click: () => void guard(() => editor.open(path)) }, label);
+  const button = (path: string, label: string) => {
+    const open = el("button", { "data-path": path, title: path, "aria-current": String(path === editor.active?.path), click: () => void guard(() => editor.open(path)) }, label);
+    const more = el("button", { class: "more", title: "Rename or delete", "aria-label": `Rename or delete ${path}` }, "⋯");
+    more.onclick = () => {
+      const { left, bottom } = more.getBoundingClientRect();
+      openFileMenu(path, left, bottom);
+    };
+    const menu = (event: MouseEvent) => {
+      event.preventDefault();
+      openFileMenu(path, event.clientX, event.clientY);
+    };
+    return el("div", { class: "file", contextmenu: menu }, open, more);
+  };
   const tree = $("tree");
   if (query) {
     const found = files.filter((f) => f.toLowerCase().includes(query)).slice(0, 200);
@@ -405,9 +417,49 @@ const folderHost = (): FolderHost => ({
   filesAdded: loadFiles,
 });
 
+let menuPath = "";
+function openFileMenu(path: string, x: number, y: number) {
+  const menu = $("file-menu");
+  menuPath = path;
+  menu.showPopover();
+  menu.style.left = `${Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4))}px`;
+  menu.style.top = `${Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4))}px`;
+  $("rename-file").focus();
+}
+
+/** Tidies a file name the user typed. */
+function typedPath(form: FormData) {
+  const parts = String(form.get("path")).trim().split(/[\\/]+/).filter((part) => part && part !== ".");
+  if (!parts.length) throw new Error("Give the file a name.");
+  if (parts.includes("..")) throw new Error('Names can\'t include "..".');
+  return parts.join("/");
+}
+
+async function renameFile(path: string) {
+  const input = el("input", { name: "path", required: true, value: path, spellcheck: "false", autocomplete: "off" });
+  const done = ask("Rename file", [el("label", {}, "New name", input), el("p", {}, "To move it, put a folder in front, such as src/hello.js.")], "Rename", async (form) => {
+    const to = typedPath(form);
+    if (to === path) return;
+    await editor.rename(path, to);
+    await loadFiles();
+  });
+  // Select the name without its folder or ending, since that is what usually changes.
+  const start = path.lastIndexOf("/") + 1;
+  const dot = path.lastIndexOf(".");
+  input.setSelectionRange(start, dot > start ? dot : path.length);
+  await done;
+}
+
+async function deleteFile(path: string) {
+  await ask("Delete file?", [el("p", {}, `${path} will be deleted for good. You can't undo this.`)], "Delete", async () => {
+    await editor.delete(path);
+    await loadFiles();
+  });
+}
+
 async function newFile() {
   await ask("New file", [el("label", {}, "Name", el("input", { name: "path", required: true, placeholder: "src/hello.js", spellcheck: "false" }))], "Create", async (form) => {
-    const path = String(form.get("path")).trim().replace(/\\/g, "/").replace(/^(?:\.?\/)+/, "");
+    const path = typedPath(form);
     if (files.includes(path)) throw new Error("That file already exists.");
     await api("save", { path, text: "", base: null });
     await loadFiles();
@@ -436,6 +488,8 @@ $("close-run").onclick = closeRun;
 $("keep-mine").onclick = () => void guard(() => editor.resolveConflict(true));
 $("load-theirs").onclick = () => void guard(() => editor.resolveConflict(false));
 $("filter").oninput = renderTree;
+$("rename-file").onclick = () => ($("file-menu").hidePopover(), void renameFile(menuPath));
+$("delete-file").onclick = () => ($("file-menu").hidePopover(), void deleteFile(menuPath));
 $("new-file").onclick = () => void newFile();
 $("folder").onclick = () => void openFolder(folderHost());
 $("settings").onclick = () => void openSettings();

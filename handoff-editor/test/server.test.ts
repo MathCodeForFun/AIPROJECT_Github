@@ -222,6 +222,47 @@ test("Saving never overwrites a newer version, and keeps line endings and BOM", 
   assert.equal((await api("read", { path: "bin" })).status, 400);
 });
 
+test("The user can rename and delete files of any kind, but never onto another file", async () => {
+  await put("a.js", "a");
+  await put("b.js", "b");
+  await put(".env", "K=1");
+  await writeFile(path.join(root, "pic.png"), Buffer.from([0xff, 0xfe, 0]));
+  const rename = async (from: string, to: string) => (await api("rename", { from, to })).status;
+  assert.equal(await rename("a.js", "b.js"), 409);
+  assert.equal(await rename("a.js", "../a.js"), 400);
+  assert.equal(await rename("a.js", "a.js/x"), 400);
+  assert.equal(await rename("a.js", ".git/x"), 400);
+  assert.equal(await rename("nope.js", "x.js"), 404);
+  assert.equal(await get("b.js"), "b");
+  assert.equal(await rename("a.js", "A.js"), 200);
+  assert.ok((await api("files")).body.files.includes("A.js"));
+  assert.equal(await rename("A.js", "lib/c.js"), 200);
+  assert.equal(await get("lib/c.js"), "a");
+  assert.equal(await rename("pic.png", "photo.png"), 200);
+  assert.equal((await api("delete", { path: "lib" })).status, 400);
+  assert.equal((await api("delete", { path: "../x" })).status, 400);
+  for (const file of ["photo.png", ".env", "b.js"]) assert.equal((await api("delete", { path: file })).status, 200);
+  assert.equal((await api("delete", { path: "b.js" })).status, 404);
+  assert.deepEqual((await api("files")).body.files, ["lib/c.js"]);
+});
+
+test("Suggestions and undo follow a renamed file", async () => {
+  await put("a.js", "a\n");
+  claude.replies.push(use(["edit_file", { path: "a.js", old_text: "a", new_text: "b" }]), say("ok"));
+  const [p] = proposals(await chat("x"));
+  await api("rename", { from: "a.js", to: "z.js" });
+  const { body } = await api<Proposal>("decide", { id: p.id, accept: true });
+  assert.deepEqual([body.path, body.states], ["z.js", ["accepted"]]);
+  assert.equal(await get("z.js"), "b\n");
+
+  await mode("auto");
+  claude.replies.push(use(["edit_file", { path: "z.js", old_text: "b", new_text: "c" }]), say("ok"));
+  await chat("x");
+  await api("rename", { from: "z.js", to: "y.js" });
+  assert.deepEqual((await api("undo")).body, { restored: ["y.js"], skipped: [] });
+  assert.equal(await get("y.js"), "b\n");
+});
+
 test("Other websites can't reach the server", async () => {
   await put("index.html", "__TOKEN__");
   const send = (extra: Record<string, string>, route = "/api/state", method = "POST") =>

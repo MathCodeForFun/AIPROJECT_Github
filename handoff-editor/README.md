@@ -15,6 +15,10 @@ npm start -- "C:\path\to\your\project"
 
 Then open http://127.0.0.1:4317. You can switch folders later by clicking the folder name. Files save as you type.
 
+To rename or delete a file, right-click it in the list or use the **⋯** button beside it. Deleting is permanent, so the file doesn't go to the Recycle Bin.
+
+**Run** shows an HTML page, or the output of a JavaScript file, below your code. The code is sealed off from the editor. It can't load the project's images, and scripts can't import other project files.
+
 ## Connect the chat
 
 You can edit without an account. The chat needs an API key from one of these services. Choose the model in **Settings**.

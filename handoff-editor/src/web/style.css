@@ -58,6 +58,14 @@ input:not([type=radio]), select, textarea { background: var(--raised); border: 1
 #tree summary { display: list-item; list-style-position: inside; color: var(--muted); }
 #tree summary:hover, #tree button:hover { background: var(--hover); }
 #tree button[aria-current=true] { background: var(--hover); font-weight: 600; }
+#tree .file { display: flex; }
+#tree .file button:first-child { flex: 1; min-width: 0; }
+#tree .file .more { width: auto; opacity: 0; }
+#tree .file:hover .more, #tree .file:focus-within .more, #tree .file button[aria-current=true] + .more { opacity: 1; }
+@media (hover: none) { #tree .file .more { opacity: 1; } }
+#file-menu { position: fixed; margin: 0; padding: 4px; min-width: 120px; border: 1px solid var(--line); border-radius: 7px; background: var(--raised); color: var(--text); box-shadow: 0 4px 14px rgb(0 0 0 / .2); }
+#file-menu button { display: block; width: 100%; text-align: left; }
+#file-menu #delete-file { color: var(--bad); }
 #tree p { padding: 0 8px; color: var(--muted); }
 
 .work { grid-area: work; display: flex; flex-direction: column; min-width: 0; min-height: 0; }

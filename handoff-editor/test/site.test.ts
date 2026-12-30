@@ -59,7 +59,7 @@ class FakeFile {
   getFile = async () => new Blob([this.content]);
   createWritable = async () => {
     let next = "";
-    return { write: async (s: string) => void (next += s), close: async () => void (this.content = next) };
+    return { write: async (s: string | Blob) => void (next += typeof s === "string" ? s : await s.text()), close: async () => void (this.content = next) };
   };
 }
 
@@ -90,6 +90,28 @@ for (const [name, make] of places) {
     await assert.rejects(files.remove("a.js", "old"), { status: 409 });
     await files.write("a.js", "two", "one");
     assert.equal(await files.read("a.js"), "two");
+  });
+
+  test(`${name}: the user can rename and delete, but never onto another file`, async () => {
+    const files = make();
+    await files.write("a.js", "a", undefined);
+    await files.write("b.js", "b", undefined);
+    await files.write("src/c.js", "c", undefined);
+    await assert.rejects(files.rename("a.js", "b.js"), { status: 409 });
+    await assert.rejects(files.rename("a.js", "src"), /folder/);
+    await assert.rejects(files.rename("a.js", "a.js/x"), /already a file/);
+    await assert.rejects(files.rename("a.js", "b.js/x"), /already a file/);
+    await assert.rejects(files.rename("a.js", "../a.js"), /outside/);
+    await assert.rejects(files.rename("nope.js", "x.js"), { status: 404 });
+    assert.equal(await files.read("a.js"), "a");
+    assert.equal(await files.read("b.js"), "b");
+    await files.rename("a.js", "new/a2.js");
+    assert.deepEqual((await files.list()).files, ["new/a2.js", "src/c.js", "b.js"]);
+    assert.equal(await files.read("new/a2.js"), "a");
+    await files.delete("b.js");
+    await assert.rejects(files.delete("b.js"), { status: 404 });
+    await assert.rejects(files.delete("src"));
+    assert.deepEqual((await files.list()).files, ["new/a2.js", "src/c.js"]);
   });
 
   test(`${name}: refuses to use a folder as a file`, async () => {

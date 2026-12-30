@@ -313,6 +313,15 @@ export class Chat {
     return { restored, skipped };
   }
 
+  /** The user renamed a file, so waiting suggestions and undo follow it. */
+  renamed(from: string, to: string) {
+    for (const p of this.proposals.values()) {
+      // A suggested new file that was never accepted isn't the file that was renamed.
+      if (p.path === from && (!p.isNew || p.states.includes("accepted"))) p.path = to;
+    }
+    this.lastAuto = new Map([...this.lastAuto].map(([file, touched]) => [file === from ? to : file, touched]));
+  }
+
   // ---- Suggestions ----
 
   private propose(file: string, base: string | undefined, text: string, summary: string): Proposal {

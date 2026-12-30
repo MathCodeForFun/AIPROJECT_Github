@@ -1,6 +1,6 @@
-import { mkdir, readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import * as path from "node:path";
-import { decode, encode, Files, Loaded, MAX_BYTES, MAX_FILES, mustMatch, SKIP, tooBig, UserError } from "../core/files";
+import { blockedPath, decode, encode, Files, Loaded, MAX_BYTES, MAX_FILES, mustMatch, notFound, SKIP, taken, tooBig, UserError } from "../core/files";
 import { resolveInProject } from "../core/paths";
 
 /** A folder on this computer. The files' own line endings are kept on disk. */
@@ -52,6 +52,42 @@ export class Project implements Files {
     });
   }
 
+  async rename(from: string, to: string): Promise<void> {
+    const source = await this.resolve(from, true);
+    const target = await this.resolve(to, true);
+    if (source === target) return;
+    await this.exclusive(async () => {
+      const info = await this.fileInfo(source, from);
+      const there = await lstat(target).catch(ifMissing);
+      // Where capitals don't count, a.js and A.js are the same file, and changing them is fine.
+      const same = there?.ino === info.ino && there.dev === info.dev && source.toLowerCase() === target.toLowerCase();
+      if (there && !same) throw taken(to);
+      try {
+        await mkdir(path.dirname(target), { recursive: true });
+        await rename(source, target);
+      } catch (error) {
+        throw friendly(error, from);
+      }
+    });
+  }
+
+  async delete(file: string): Promise<void> {
+    const target = await this.resolve(file, true);
+    await this.exclusive(async () => {
+      await this.fileInfo(target, file);
+      await unlink(target).catch((error) => {
+        throw friendly(error, file);
+      });
+    });
+  }
+
+  private async fileInfo(target: string, name: string) {
+    const info = await lstat(target).catch(ifMissing);
+    if (!info) throw notFound(name);
+    if (info.isDirectory()) throw new UserError(`${name} is a folder.`);
+    return info;
+  }
+
   private exclusive<T>(work: () => Promise<T>): Promise<T> {
     const run = this.queue.then(work);
     this.queue = run.catch(() => undefined);
@@ -59,15 +95,22 @@ export class Project implements Files {
   }
 
   private async load(target: string, name: string): Promise<Loaded | undefined> {
-    let info;
-    try {
-      info = await stat(target);
-    } catch (error) {
-      if (["ENOENT", "ENOTDIR"].includes((error as NodeJS.ErrnoException).code ?? "")) return undefined;
-      throw error;
-    }
+    const info = await stat(target).catch(ifMissing);
+    if (!info) return undefined;
     if (!info.isFile()) throw new UserError(`${name} is a folder.`);
     if (info.size > MAX_BYTES) throw tooBig(name);
     return decode(await readFile(target), name);
   }
+}
+
+const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code ?? "";
+
+function ifMissing(error: unknown): undefined {
+  if (!["ENOENT", "ENOTDIR"].includes(codeOf(error))) throw error;
+}
+
+function friendly(error: unknown, name: string): unknown {
+  if (["EEXIST", "ENOTDIR"].includes(codeOf(error))) return blockedPath();
+  if (["EPERM", "EACCES", "EBUSY"].includes(codeOf(error))) return new UserError(`${name} is protected, or another program is using it.`);
+  return error;
 }

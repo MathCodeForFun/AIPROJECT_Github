@@ -1,4 +1,4 @@
-import { decode, encode, Files, Loaded, MAX_BYTES, MAX_FILES, mustMatch, SKIP, tooBig, UserError } from "../core/files";
+import { blockedPath, decode, encode, Files, Loaded, MAX_BYTES, MAX_FILES, mustMatch, notFound, SKIP, taken, tooBig, UserError } from "../core/files";
 import { isSecretFile, PathError } from "../core/secrets";
 
 /** Cleans up a path, and refuses anything outside the project. */
@@ -20,6 +20,7 @@ abstract class Base implements Files {
   protected abstract load(path: string): Promise<Loaded | undefined>;
   protected abstract store(path: string, content: string): Promise<void>;
   protected abstract erase(path: string): Promise<void>;
+  protected abstract move(from: string, to: string): Promise<void>;
 
   async resolve(file: string, forUser = false) {
     return clean(file, forUser);
@@ -44,6 +45,18 @@ abstract class Base implements Files {
       mustMatch(file, await this.load(path), base);
       await this.erase(path);
     });
+  }
+
+  async rename(from: string, to: string) {
+    const [source, target] = [clean(from, true), clean(to, true)];
+    if (source === target) return;
+    if (target.startsWith(`${source}/`)) throw blockedPath();
+    await this.exclusive(() => this.move(source, target));
+  }
+
+  async delete(file: string) {
+    const path = clean(file, true);
+    await this.exclusive(() => this.erase(path));
   }
 
   private exclusive(work: () => Promise<void>): Promise<void> {
@@ -85,7 +98,7 @@ export class BrowserFiles extends Base {
   protected async store(path: string, content: string) {
     const names = (await this.list()).files;
     if (names.some((f) => f.startsWith(`${path}/`))) throw new UserError(`${path} is a folder.`);
-    if (names.some((f) => path.startsWith(`${f}/`))) throw new UserError("Part of that path is already a file.");
+    if (names.some((f) => path.startsWith(`${f}/`))) throw blockedPath();
     try {
       this.storage.setItem(PREFIX + path, content);
     } catch {
@@ -94,7 +107,16 @@ export class BrowserFiles extends Base {
   }
 
   protected async erase(path: string) {
+    if (this.storage.getItem(PREFIX + path) === null) throw notFound(path);
     this.storage.removeItem(PREFIX + path);
+  }
+
+  protected async move(from: string, to: string) {
+    const text = this.storage.getItem(PREFIX + from);
+    if (text === null) throw notFound(from);
+    if (this.storage.getItem(PREFIX + to) !== null) throw taken(to);
+    await this.store(to, text);
+    this.storage.removeItem(PREFIX + from);
   }
 }
 
@@ -153,8 +175,52 @@ export class PickedFolder extends Base {
   }
 
   protected async erase(path: string) {
-    const { dir, name } = await this.parent(path, false);
-    await dir.removeEntry(name);
+    try {
+      const { dir, name } = await this.parent(path, false);
+      await dir.getFileHandle(name); // Refuses folders, which removeEntry could delete.
+      await dir.removeEntry(name);
+    } catch (error) {
+      throw named(error, "NotFoundError") ? notFound(path) : friendly(error, path);
+    }
+  }
+
+  /** Browsers can't reliably rename a file in a real folder, so this copies it and then deletes the old one. */
+  protected async move(from: string, to: string) {
+    let source: File;
+    try {
+      const { dir, name } = await this.parent(from, false);
+      source = await (await dir.getFileHandle(name)).getFile();
+    } catch (error) {
+      throw named(error, "NotFoundError") ? notFound(from) : friendly(error, from);
+    }
+    if (await this.exists(to)) {
+      if (from.toLowerCase() === to.toLowerCase()) throw new UserError("The browser can't change only the capital letters in a name. Use a different name first, then rename it again.");
+      throw taken(to);
+    }
+    const { dir, name } = await this.parent(to, true).catch((error) => {
+      throw friendly(error, to);
+    });
+    try {
+      const out = await (await dir.getFileHandle(name, { create: true })).createWritable();
+      await out.write(source);
+      await out.close();
+    } catch (error) {
+      await dir.removeEntry(name).catch(() => undefined); // Don't leave half a copy. The original is untouched.
+      throw friendly(error, to);
+    }
+    await this.erase(from);
+  }
+
+  private async exists(path: string) {
+    try {
+      const { dir, name } = await this.parent(path, false);
+      await dir.getFileHandle(name);
+      return true;
+    } catch (error) {
+      if (named(error, "NotFoundError")) return false;
+      if (named(error, "TypeMismatchError")) throw new UserError(`${path} is a folder, or part of that path is already a file.`);
+      throw friendly(error, path);
+    }
   }
 }
 

@@ -111,12 +111,57 @@ export class Editor {
     if (tab.conflict !== undefined) throw new Error("Choose which version of the file to keep first.");
     await this.save(tab);
     if (text(tab) !== tab.saved) return; // Something stopped the save, and was reported.
+    this.take(tab);
+  }
+
+  /** Takes a tab away without saving it. */
+  private take(tab: Tab) {
+    clearTimeout(tab.saveTimer);
     clearTimeout(tab.learnTimer);
     const i = this.tabs.indexOf(tab);
     if (i < 0) return;
     this.tabs.splice(i, 1);
     if (this.active === tab) this.show(this.tabs[i] ?? this.tabs[i - 1]);
     else this.on.tabs();
+  }
+
+  /** Renames a file, and keeps its tab open with its undo history. */
+  async rename(from: string, to: string) {
+    if (this.tabs.some((x) => x.path === to)) throw new Error(`${to} is still open in a tab. Close it first.`);
+    const tab = this.tabs.find((x) => x.path === from);
+    if (!tab) return void (await api("rename", { from, to }));
+    await this.save(tab);
+    if (this.unsaved(tab)) throw new Error(`${from} isn't saved yet. Sort that out first, then try again.`);
+    await this.hold(tab, api("rename", { from, to }).then(() => void (tab.path = to)));
+    this.dispatch(tab, { effects: label.reconfigure(labelled(to)) });
+    void this.loadLanguage(tab);
+    this.on.tabs();
+    this.on.selection();
+  }
+
+  /** Deletes a file, along with anything typed in it. */
+  async delete(path: string) {
+    const tab = this.tabs.find((x) => x.path === path);
+    if (!tab) return void (await api("delete", { path }));
+    clearTimeout(tab.saveTimer);
+    while (tab.saving) await tab.saving;
+    try {
+      await this.hold(tab, api("delete", { path }));
+    } catch (error) {
+      if (this.unsaved(tab)) this.scheduleSave(tab);
+      throw error;
+    }
+    this.take(tab);
+  }
+
+  /** Makes saving and refreshing wait until the file has been moved or deleted. */
+  private async hold(tab: Tab, work: Promise<unknown>) {
+    tab.saving = work.then(() => undefined, () => undefined);
+    try {
+      await work;
+    } finally {
+      tab.saving = undefined;
+    }
   }
 
   closeAll() {
@@ -138,17 +183,17 @@ export class Editor {
         syntaxHighlighting(colors),
         language.of([]),
         this.gapButtons.of([]),
-        EditorView.contentAttributes.of({ "aria-label": path }),
+        label.of(labelled(path)),
         EditorView.updateListener.of((update) => this.updated(update)),
       ],
     });
   }
 
   private async loadLanguage(tab: Tab) {
-    const found = LanguageDescription.matchFilename(languages, tab.path.split("/").at(-1)!);
-    if (!found) return;
-    const support = await found.load().catch(() => undefined);
-    if (support) this.dispatch(tab, { effects: language.reconfigure(support) });
+    const { path } = tab;
+    const found = LanguageDescription.matchFilename(languages, path.split("/").at(-1)!);
+    const support = found ? await found.load().catch(() => undefined) : [];
+    if (support && tab.path === path) this.dispatch(tab, { effects: language.reconfigure(support) });
   }
 
   private dispatch(tab: Tab, spec: TransactionSpec) {
@@ -263,11 +308,12 @@ export class Editor {
   }
 
   private async pull(tab: Tab) {
+    const { path } = tab;
     let disk: string;
     try {
-      disk = (await api<{ text: string }>("read", { path: tab.path })).text;
+      disk = (await api<{ text: string }>("read", { path })).text;
     } catch (error) {
-      if (error instanceof ApiError && error.status === 404) this.drop(tab);
+      if (error instanceof ApiError && error.status === 404 && tab.path === path && this.tabs.includes(tab)) this.drop(tab);
       return;
     }
     if (disk === tab.saved) return;
@@ -279,8 +325,7 @@ export class Editor {
   /** The file was deleted. Keep the tab only if it holds typing that isn't saved. */
   private drop(tab: Tab) {
     if (this.unsaved(tab)) return this.on.problem(`${tab.path} was deleted, but you have unsaved changes in it. Copy them before closing the tab.`);
-    this.tabs.splice(this.tabs.indexOf(tab), 1);
-    if (this.active === tab) this.show(this.tabs[0]);
+    this.take(tab);
   }
 
   async resolveConflict(keepMine: boolean) {
@@ -312,6 +357,8 @@ export class Editor {
 }
 
 const language = new Compartment();
+const label = new Compartment();
+const labelled = (path: string) => EditorView.contentAttributes.of({ "aria-label": path });
 const text = (tab: Tab) => tab.state.doc.toString();
 
 function gapsIn(state: EditorState): Gap[] {

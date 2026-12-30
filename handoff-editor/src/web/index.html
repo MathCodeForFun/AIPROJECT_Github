@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="handoff-token" content="__TOKEN__">
+  <title>Handoff</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/main.js"></script>
+</head>
+<body>
+  <header class="top">
+    <button id="folder" class="plain" title="Open another folder"></button>
+    <fieldset id="modes" class="modes">
+      <legend class="hidden">Mode</legend>
+      <label title="You write everything. The AI is off."><input type="radio" name="mode" value="manual"><span>Manual</span></label>
+      <label title="The AI suggests changes, and you accept or reject each one."><input type="radio" name="mode" value="assist"><span>Assist</span></label>
+      <label title="The AI edits files itself, and asks before running commands."><input type="radio" name="mode" value="auto"><span>Auto</span></label>
+    </fieldset>
+    <button id="settings" class="plain">Settings</button>
+  </header>
+
+  <nav class="files" aria-label="Files">
+    <div class="files-top">
+      <input id="filter" type="search" placeholder="Find a file" aria-label="Find a file">
+      <button id="new-file" class="plain" title="New file" aria-label="New file">+</button>
+    </div>
+    <div id="tree"></div>
+  </nav>
+
+  <main class="work">
+    <div class="tabs-row">
+      <div id="tabs" role="tablist" aria-label="Open files"></div>
+      <button id="fill" class="quiet" hidden></button>
+    </div>
+    <div id="conflict" class="notice" role="alert" hidden>
+      <span>This file changed on disk while you were typing.</span>
+      <button id="keep-mine" class="quiet">Keep mine</button>
+      <button id="load-theirs" class="quiet">Load the other version</button>
+    </div>
+    <div id="editor"></div>
+    <div id="welcome">
+      <h1>Pick a file to start writing</h1>
+      <p>Write code here yourself, and ask the chat for help whenever you want it.</p>
+      <dl>
+        <dt>Leave a gap</dt>
+        <dd>Write a comment such as <code>// @ai: sort by date</code>, then click <b>Fill this gap</b>. Nothing else in the file can change.</dd>
+        <dt>Start a repetitive edit</dt>
+        <dd>Make the same edit on two lines, and the chat offers to finish the rest.</dd>
+      </dl>
+    </div>
+  </main>
+
+  <aside class="chat" aria-label="Chat">
+    <div class="chat-top">
+      <h2>Chat</h2>
+      <span id="save-state" role="status"></span>
+      <button id="new-chat" class="plain">New chat</button>
+    </div>
+    <div id="log" role="log"></div>
+    <form id="composer">
+      <div id="context"></div>
+      <textarea id="message" rows="3" aria-label="Message"></textarea>
+      <div class="send-row">
+        <span id="hint"></span>
+        <button id="stop" type="button" class="quiet" hidden>Stop</button>
+        <button id="send">Send</button>
+      </div>
+    </form>
+  </aside>
+
+  <dialog id="dialog"></dialog>
+</body>
+</html>

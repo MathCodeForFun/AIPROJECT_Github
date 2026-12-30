@@ -1,0 +1,167 @@
+import { z } from "zod";
+import { Files, UserError } from "../core/files";
+import { GapError } from "../core/gaps";
+import { PathError } from "../core/secrets";
+import { AppState, ChatEvent, MODELS, Model } from "../shared";
+import { Ai, AiError } from "./ai";
+import { Chat, Commands } from "./chat";
+
+const file = z.string().min(1);
+const mode = z.enum(["manual", "assist", "auto"]);
+
+const bodies = {
+  state: z.object({}),
+  files: z.object({}),
+  read: z.object({ path: file }),
+  save: z.object({ path: file, text: z.string(), base: z.string().nullable() }),
+  mode: z.object({ mode }),
+  settings: z.object({ model: z.enum(Object.keys(MODELS) as [Model, ...Model[]]), effort: z.enum(["low", "medium", "high", "xhigh"]) }),
+  key: z.object({ key: z.string().trim().min(1) }),
+  chat: z.object({
+    text: z.string().trim().min(1),
+    selection: z.object({ path: file, from: z.number(), to: z.number(), text: z.string() }).optional(),
+  }),
+  newChat: z.object({}),
+  cancel: z.object({}),
+  approve: z.object({ id: z.string(), answer: z.enum(["once", "all", "no"]) }),
+  decide: z.object({ id: z.number(), hunks: z.array(z.number()).optional(), accept: z.boolean() }),
+  undo: z.object({}),
+  fill: z.object({ path: file, line: z.number().optional() }),
+  finish: z.object({
+    path: file,
+    examples: z.array(z.object({ before: z.string(), after: z.string() })),
+    lines: z.array(z.object({ line: z.number(), text: z.string() })),
+  }),
+};
+export type Route = keyof typeof bodies;
+export const isRoute = (name: string): name is Route => Object.hasOwn(bodies, name);
+
+export interface Place {
+  /** What to show as the project's location. */
+  root: string;
+  files: Files;
+  /** Left out where commands can't run, such as on a website. */
+  commands?: Commands;
+}
+
+/** One person's open project, settings and chat. The local server and the website both sit on top of this. */
+export class Session {
+  readonly state: AppState;
+  private key: string | undefined;
+  private chat: Chat;
+  private busy: AbortController | undefined;
+  private readonly ai: Ai;
+
+  constructor(private place: Place, inBrowser = false) {
+    this.state = { root: place.root, mode: "assist", model: "claude-opus-5-6", effort: "medium" };
+    this.ai = new Ai(() => this.key, () => this.state, inBrowser);
+    this.chat = this.freshChat();
+  }
+
+  private freshChat() {
+    return new Chat(this.place.files, this.ai, this.place.commands);
+  }
+
+  open(place: Place): AppState {
+    this.mustBeIdle();
+    this.place = place;
+    this.state.root = place.root;
+    this.chat = this.freshChat();
+    return this.state;
+  }
+
+  /** Does one thing for the page. `gone` stops AI work if the page goes away. */
+  async run(route: Route, input: unknown, emit: (event: ChatEvent) => void, gone?: AbortSignal): Promise<unknown> {
+    const parsed = bodies[route].safeParse(input);
+    if (!parsed.success) throw new UserError(z.prettifyError(parsed.error));
+    const body = parsed.data as any;
+    switch (route) {
+      case "state":
+        return this.state;
+      case "files":
+        return this.place.files.list();
+      case "read": {
+        const text = await this.place.files.read(body.path, true);
+        if (text === undefined) throw new UserError(`${body.path} doesn't exist.`, 404);
+        return { text };
+      }
+      case "save":
+        return this.place.files.write(body.path, body.text, body.base ?? undefined, true);
+      case "mode":
+        // Changing mode stops whatever the AI is doing in the old one.
+        if (body.mode !== this.state.mode) this.busy?.abort();
+        this.state.mode = body.mode;
+        return this.state;
+      case "settings":
+        this.mustBeIdle();
+        Object.assign(this.state, body);
+        return this.state;
+      case "key":
+        this.key = body.key;
+        return;
+      case "newChat":
+        this.mustBeIdle();
+        this.chat = this.freshChat();
+        return;
+      case "cancel":
+        this.busy?.abort();
+        return;
+      case "approve":
+        return this.chat.approve(body.id, body.answer);
+      case "decide":
+        return this.chat.decide(body.id, body.hunks, body.accept);
+      case "undo":
+        this.mustBeIdle();
+        return this.chat.undoAuto();
+      case "fill":
+        return this.work((signal) => this.chat.fill(body.path, body.line, this.state.mode, signal), gone);
+      case "finish":
+        return this.work((signal) => this.chat.finish(body, this.state.mode, signal), gone);
+      case "chat":
+        return this.talk(body, emit, gone);
+    }
+  }
+
+  private async talk({ text, selection }: z.infer<typeof bodies.chat>, emit: (event: ChatEvent) => void, gone?: AbortSignal) {
+    const changed = new Set<string>();
+    const watch = (event: ChatEvent) => {
+      if (event.type === "file") changed.add(event.path);
+      emit(event);
+    };
+    await this.work(async (signal) => {
+      try {
+        await this.chat.send(text, selection, this.state.mode, signal, watch);
+      } catch (error) {
+        const { message, needsKey } = describe(error);
+        emit({ type: "error", message: signal.aborted ? "Stopped." : message, needsKey, changed: [...changed] });
+      }
+    }, gone);
+  }
+
+  /** Runs one AI job at a time. */
+  private async work<T>(job: (signal: AbortSignal) => Promise<T>, gone?: AbortSignal): Promise<T> {
+    if (this.state.mode === "manual") throw new UserError("Manual mode is on, so the AI is off.", 409);
+    this.mustBeIdle();
+    const controller = (this.busy = new AbortController());
+    const stop = () => controller.abort();
+    gone?.addEventListener("abort", stop);
+    try {
+      return await job(controller.signal);
+    } catch (error) {
+      throw controller.signal.aborted ? new UserError("Stopped.", 499) : error;
+    } finally {
+      gone?.removeEventListener("abort", stop);
+      this.busy = undefined;
+    }
+  }
+
+  private mustBeIdle() {
+    if (this.busy) throw new UserError("The AI is still working. Stop it or wait for it to finish.", 409);
+  }
+}
+
+export function describe(error: unknown): { status: number; message: string; needsKey: boolean } {
+  const message = error instanceof Error ? error.message : String(error);
+  const status = error instanceof UserError ? error.status : error instanceof AiError ? 502 : error instanceof PathError || error instanceof GapError ? 400 : 500;
+  return { status, message, needsKey: error instanceof AiError && error.needsKey };
+}

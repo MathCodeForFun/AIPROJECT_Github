@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-test/
+dist-site/
+.claude/
+handoff-netlify.zip
+.env
+.env.*

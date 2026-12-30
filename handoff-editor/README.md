@@ -1,0 +1,92 @@
+# Handoff
+
+A code editor with an AI chat beside your code. Write by hand, and hand over the parts you want help with.
+
+It runs on your own computer and opens in your browser.
+
+## Start it
+
+You need [Node.js](https://nodejs.org) 20 or newer.
+
+```
+npm install
+npm start -- "C:\path\to\your\project"
+```
+
+Then open http://127.0.0.1:4317. You can switch folders later by clicking the folder name. Files save as you type.
+
+## Connect to Claude
+
+You can edit without an account. The chat needs a Claude Console account, and requests are billed to it. Do one of these:
+
+- `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`
+- Paste an API key in **Settings > Change API key**. It is kept in memory and forgotten when Handoff stops.
+
+## Choose how much the AI does
+
+| Mode | What happens |
+|---|---|
+| **Manual** | The AI is off. You write everything. |
+| **Assist** | The chat suggests changes, and you accept or reject each one. Your files stay as they are until you accept. |
+| **Auto** | The chat edits files itself and works until the task is done. It asks before running a command. |
+
+Switching to Manual stops whatever the AI is doing. After an Auto task, **Undo these changes** puts the files back, apart from any that changed since. It can't undo what a command did.
+
+## Share the work inside a file
+
+**Leave a gap.** Write a comment in your language's own style and click **Fill this gap**:
+
+```js
+// @ai: sort users by last login, newest first
+```
+
+```python
+# @ai-start: check that the email address is valid
+# @ai-end
+```
+
+The first form is replaced by code. The second keeps its markers, so you can fill it again. Filling a gap can't change any other line.
+
+**Start a repetitive edit.** Make the same kind of edit on two lines, and the chat offers to finish the similar ones. Spotting the repeat happens on your computer, and nothing is sent unless you accept the offer.
+
+**Point at code.** Select some lines before you send a message, and the chat sees which ones you mean.
+
+## What gets sent to Claude
+
+- The chat sends your messages, your selection, the files it reads and the output of commands you approve.
+- Filling gaps and finishing an edit send the whole current file.
+- Files that usually hold secrets, such as `.env` and private keys, are never opened for the AI. A command you approve could still print one.
+- The default model, Claude Opus 5.6, needs an account with 30-day data retention.
+- If the model's safety checks decline a request, another Claude model may answer it.
+
+## Limits
+
+- Commands run with your permissions and aren't sandboxed, so read them before you approve. Your `ANTHROPIC_API_KEY` isn't passed to them.
+- Chats aren't saved. Reloading the page clears what you see, and stopping Handoff ends the conversation.
+- It opens UTF-8 text files up to 2 MB.
+
+## Put it on a website
+
+```
+npm run site
+```
+
+This makes `dist-site`, a version that runs entirely in the page. Upload that folder, or a zip of what's in it, to a static host such as Netlify. Compared with the version on your computer:
+
+- Files are kept in the visitor's browser. In Chrome and Edge, visitors can open a real folder instead.
+- The AI can't run commands.
+- Each visitor pastes their own Claude API key, which goes only to Claude. Never put a key in the site's files, because anyone could read it.
+
+`dist-site/_headers` holds the site's security rules in Netlify's format. Another host may need them set up differently.
+
+## Work on Handoff itself
+
+```
+npm run typecheck
+npm test
+```
+
+- `src/core`: finding changes, gaps and repeated edits, and path checks
+- `src/server`: files, the chatbot and its tools, and the local web server
+- `src/web`: the page
+- `src/site`: what the website uses in place of the local server

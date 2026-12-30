@@ -1,0 +1,8 @@
+# Tells Netlify how to build the website version of Handoff.
+[build]
+  base = "handoff-editor"
+  command = "npm run site"
+  publish = "dist-site"
+
+[build.environment]
+  NODE_VERSION = "22"

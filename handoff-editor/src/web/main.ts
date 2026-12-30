@@ -1,10 +1,12 @@
 import type { Hunk } from "../core/diff";
 import type { Offer } from "../core/patterns";
+import { runKind } from "../core/run";
 import { AppState, Approval, DEFAULT_FILE, FinishRequest, Mode, MODELS, OneOffResult, Proposal, SERVICES, serviceOf } from "../shared";
 import { api, ApiError, chat, KEY_NOTE } from "./api";
 import { $, ask, el, markdown } from "./dom";
 import { Editor } from "./editor";
 import { FolderHost, openFolder } from "./folder";
+import { closeRun, runFile } from "./run";
 
 let state: AppState;
 const service = () => SERVICES[serviceOf(state.model)];
@@ -279,6 +281,7 @@ function renderTabs() {
   const has = !!editor.active;
   $("editor").hidden = !has;
   $("welcome").hidden = has;
+  $("run").hidden = !has || !runKind(editor.active!.path);
   $("conflict").hidden = editor.active?.conflict === undefined;
   $("save-state").textContent = !has ? "" : editor.tabs.some((tab) => editor.unsaved(tab)) ? "Saving…" : "Saved";
   for (const button of $("tree").querySelectorAll<HTMLElement>("button[data-path]")) button.setAttribute("aria-current", String(button.dataset.path === editor.active?.path));
@@ -390,6 +393,7 @@ const folderHost = (): FolderHost => ({
   save: () => editor.saveAll(),
   opened: async (next) => {
     state = next;
+    closeRun();
     editor.closeAll();
     openFolders.clear();
     log.replaceChildren();
@@ -422,6 +426,13 @@ message.addEventListener("keydown", (event) => {
 });
 $("stop").onclick = () => void guard(() => api("cancel"));
 $("fill").onclick = () => editor.active && void oneOff("Filling the gaps", "fill", { path: editor.active.path });
+$("run").onclick = () =>
+  void guard(async () => {
+    const { path } = editor.active!;
+    await editor.saveAll();
+    await runFile(path);
+  });
+$("close-run").onclick = closeRun;
 $("keep-mine").onclick = () => void guard(() => editor.resolveConflict(true));
 $("load-theirs").onclick = () => void guard(() => editor.resolveConflict(false));
 $("filter").oninput = renderTree;

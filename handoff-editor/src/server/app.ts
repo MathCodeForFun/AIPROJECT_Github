@@ -9,6 +9,9 @@ import { Project } from "./project";
 import { describe, isRoute, Place, Session } from "./session";
 
 const MAX_BODY = 8_000_000;
+const PAGE_RULES = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/** The preview runs the user's code, so it is cut off from the editor. esbuild.mjs has the website's copy. */
+const PREVIEW_RULES = "sandbox allow-scripts allow-forms allow-modals; default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self'";
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8" };
 
 const place = (root: string): Place => ({
@@ -85,7 +88,7 @@ export class EditorServer {
       "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer",
       "cross-origin-resource-policy": "same-origin",
-      "content-security-policy": "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      "content-security-policy": name === "/run.html" ? PREVIEW_RULES : PAGE_RULES,
     });
     res.end(body);
   }

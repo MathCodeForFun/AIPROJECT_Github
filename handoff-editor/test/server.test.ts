@@ -169,6 +169,16 @@ test("Switching to Manual stops the run and its command, and the chat still work
   assert.equal(calls.filter((c: any) => c.type === "tool_result").length, 2);
 });
 
+test("The preview page is sealed off, and the editor page can't be framed", async () => {
+  await put("run.html", "preview");
+  await put("index.html", "__TOKEN__");
+  const rules = async (page: string) => (await fetch(url + page)).headers.get("content-security-policy")!;
+  assert.match(await rules("/run.html"), /^sandbox allow-scripts allow-forms allow-modals;/);
+  assert.match(await rules("/"), /frame-ancestors 'none'/);
+  // Sandboxed pages send "null" as their origin.
+  assert.equal((await fetch(`${url}/api/state`, { method: "POST", headers: { ...headers(), origin: "null" }, body: "{}" })).status, 403);
+});
+
 test("Stop works while waiting for the AI, and one job runs at a time", async () => {
   claude.replies.push({ hang: true });
   const start = claude.requests.length;

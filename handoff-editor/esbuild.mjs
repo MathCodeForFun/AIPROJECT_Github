@@ -23,11 +23,15 @@ const inThePage = {
 };
 
 // Netlify reads this file. The page may only talk to the AI services.
-const siteHeaders = `/*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src https://api.anthropic.com https://openrouter.ai; style-src 'self' 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
-  X-Content-Type-Options: nosniff
-  Referrer-Policy: no-referrer
-`;
+// Rules from every matching path are added together, so /* must not hold any that the preview has to relax.
+const pageRules = "default-src 'none'; script-src 'self'; connect-src https://api.anthropic.com https://openrouter.ai; style-src 'self' 'unsafe-inline'; img-src data:; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+// The preview runs the visitor's code, so it is cut off from the editor. src/server/app.ts has the local copy.
+const previewRules = "sandbox allow-scripts allow-forms allow-modals; default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self'";
+const siteHeaders = [
+  "/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n",
+  ...["/", "/index", "/index.html"].map((path) => `${path}\n  Content-Security-Policy: ${pageRules}\n`),
+  ...["/run", "/run.html"].map((path) => `${path}\n  Content-Security-Policy: ${previewRules}\n`),
+].join("");
 
 if (process.argv.includes("--site")) {
   await rm("dist-site", { recursive: true, force: true });
@@ -36,7 +40,7 @@ if (process.argv.includes("--site")) {
     .replace(/\s*<meta name="handoff-token"[^>]*>/, "")
     .replace("Open another folder", "Open a folder, or add and download files")
     .replace("The AI edits files itself, and asks before running commands.", "The AI edits files itself. You can undo its changes.");
-  await Promise.all([writeFile("dist-site/index.html", html), writeFile("dist-site/_headers", siteHeaders), copyFile("src/web/style.css", "dist-site/style.css")]);
+  await Promise.all([writeFile("dist-site/index.html", html), writeFile("dist-site/_headers", siteHeaders), ...["style.css", "run.html"].map((name) => copyFile(`src/web/${name}`, `dist-site/${name}`))]);
 } else if (process.argv.includes("--tests")) {
   await rm("dist-test", { recursive: true, force: true });
   await build({ ...node, entryPoints: ["test/unit.test.ts", "test/server.test.ts", "test/site.test.ts", "test/openrouter.test.ts"], outdir: "dist-test", sourcemap: true });
@@ -46,5 +50,5 @@ if (process.argv.includes("--site")) {
     build({ ...node, entryPoints: { server: "src/server/main.ts" }, outdir: "dist" }),
     build({ ...page("src/web/main.ts"), outdir: "dist/web" }),
   ]);
-  await Promise.all(["index.html", "style.css"].map((name) => copyFile(`src/web/${name}`, `dist/web/${name}`)));
+  await Promise.all(["index.html", "style.css", "run.html"].map((name) => copyFile(`src/web/${name}`, `dist/web/${name}`)));
 }

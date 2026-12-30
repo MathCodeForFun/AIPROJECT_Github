@@ -33,6 +33,7 @@
     <div class="tabs-row">
       <div id="tabs" role="tablist" aria-label="Open files"></div>
       <button id="fill" class="quiet" hidden></button>
+      <button id="run" title="Save and run this file" hidden>Run</button>
     </div>
     <div id="conflict" class="notice" role="alert" hidden>
       <span>This file changed on disk while you were typing.</span>
@@ -40,6 +41,13 @@
       <button id="load-theirs" class="quiet">Load the other version</button>
     </div>
     <div id="editor"></div>
+    <section id="output" aria-label="Output" hidden>
+      <div id="output-head">
+        <span id="output-title"></span>
+        <button id="close-run" class="plain" title="Stop and close" aria-label="Stop and close the output">&times;</button>
+      </div>
+      <pre id="console" role="log" hidden></pre>
+    </section>
     <div id="welcome">
       <h1>Pick a file to start writing</h1>
       <p>Write code here yourself, and ask the chat for help whenever you want it.</p>

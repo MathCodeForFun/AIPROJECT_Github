@@ -1,3 +1,4 @@
+import { linkedFile, runKind } from "../src/core/run";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -48,6 +49,17 @@ test("text edits need exactly one match and ignore CRLF differences", () => {
   assert.throws(() => applyTextEdits("x x", [{ old_text: "x", new_text: "y" }]), EditError);
   assert.throws(() => applyTextEdits("x", [{ old_text: "z", new_text: "y" }]), EditError);
   assert.throws(() => applyTextEdits("x", [{ old_text: "", new_text: "y" }]), EditError);
+});
+
+test("the Run button knows what each file is", () => {
+  assert.deepEqual(["a.html", "a.JS", "a.mjs", "a.py", "a.css", "Makefile"].map(runKind), ["page", "script", "script", undefined, undefined, undefined]);
+});
+
+test("a page's links lead only to files in the project", () => {
+  assert.equal(linkedFile("index.html", "./app.js?v=2#x"), "app.js");
+  assert.equal(linkedFile("a/b/page.html", "../my%20style.css"), "a/my style.css");
+  assert.equal(linkedFile("a/page.html", "/style.css"), "style.css");
+  for (const link of ["https://x.example/a.js", "//x.example/a.js", "data:,x", "../a.js", "#top", ""]) assert.equal(linkedFile("index.html", link), undefined);
 });
 
 test("gaps are found in several comment styles", () => {

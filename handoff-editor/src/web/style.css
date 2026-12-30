@@ -77,6 +77,17 @@ input:not([type=radio]), select, textarea { background: var(--raised); border: 1
 #editor .cm-cursor { border-left-color: var(--text); }
 #editor .cm-panels { background: var(--side); color: var(--text); }
 .gap-button { margin-left: 14px; padding: 0 9px; font: 12px/1.6 "Segoe UI", system-ui, sans-serif; }
+#run { padding-block: 2px; }
+#output { flex: 0 0 45%; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--line); }
+#output-head { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 6px 0 14px; background: var(--side); border-bottom: 1px solid var(--line); }
+#output-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+#output iframe { flex: 1; min-height: 0; width: 100%; border: 0; background: #fff; color-scheme: light; }
+#output iframe.script { flex: 0 0 0; }
+#console { flex: 1; min-height: 0; overflow: auto; padding: 8px 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#output iframe.page ~ #console { flex: 0 1 auto; max-height: 40%; border-top: 1px solid var(--line); }
+#console .error { color: var(--bad); }
+#console .warn { background: var(--warn); }
+#console .note { color: var(--muted); }
 #welcome { margin: auto; padding: 24px; max-width: 52ch; }
 #welcome h1 { font-size: 22px; line-height: 1.3; margin: 0 0 4px; }
 #welcome p { margin: 0 0 20px; color: var(--muted); }

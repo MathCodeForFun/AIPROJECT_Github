@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Preview</title>
+<script>
+// The user's code runs in this page. It is sandboxed, so it can't reach the editor, its files or its API keys.
+addEventListener("message", ({ source, origin, data }) => {
+  if (parent === window || source !== parent || origin !== location.origin) return;
+  const editor = parent;
+  const show = (value) => {
+    if (typeof value === "string") return value;
+    if (value instanceof Error) return String(value);
+    try {
+      return JSON.stringify(value, null, 1)?.replace(/\n\s*/g, " ") ?? String(value);
+    } catch {
+      return String(value);
+    }
+  };
+  const send = (level, ...values) => editor.postMessage({ handoff: level, text: values.map(show).join(" ") }, origin);
+
+  for (const level of ["log", "info", "debug", "warn", "error"]) {
+    const original = console[level];
+    console[level] = (...values) => {
+      original.apply(console, values);
+      send(level === "warn" || level === "error" ? level : "log", ...values);
+    };
+  }
+
+  // Sandboxed pages have no storage of their own, so lend them some that lasts until the next run.
+  for (const name of ["localStorage", "sessionStorage"]) {
+    const items = new Map();
+    const value = {
+      get length() { return items.size; },
+      key: (i) => [...items.keys()][i] ?? null,
+      getItem: (k) => items.get(String(k)) ?? null,
+      setItem: (k, v) => void items.set(String(k), String(v)),
+      removeItem: (k) => void items.delete(String(k)),
+      clear: () => items.clear(),
+    };
+    Object.defineProperty(window, name, { value, configurable: true });
+  }
+
+  document.open(); // This also removes the listener above, so the user's code starts clean.
+  addEventListener("error", (event) => {
+    if (event.target !== window) {
+      const link = event.target.getAttribute?.("src") ?? event.target.getAttribute?.("href") ?? "";
+      send("error", `Couldn't load ${/^data:/.test(link) ? "a linked file. Files that import other files don't work in the preview." : link}`);
+      return;
+    }
+    const known = event.filename && !/^(https?|data|about|blob):/.test(event.filename);
+    const message = event.message.replace(/Failed to execute '\w+' on '\w+': /, ""); // How the code was started isn't the user's concern.
+    send("error", known ? `${message} (${decodeURI(event.filename)}, line ${event.lineno})` : message);
+  }, true);
+  addEventListener("unhandledrejection", (event) => send("error", `Uncaught (in promise) ${show(event.reason)}`));
+
+  document.write(data.html);
+  if (data.script !== undefined) {
+    const script = document.createElement("script");
+    script.type = "module";
+    script.textContent = data.script;
+    document.body.append(script);
+  }
+  document.close();
+});
+</script>

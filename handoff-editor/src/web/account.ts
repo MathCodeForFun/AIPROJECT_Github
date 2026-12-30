@@ -5,6 +5,8 @@ import type { FolderHost } from "./folder";
 const MIN_PASSWORD = 8;
 const LAST_PROJECT = "handoff:project";
 const TIP_CLOSED = "handoff:tip-closed";
+/** Set while someone is away at GitHub, so this page knows what they came back from. */
+const AT_GITHUB = "handoff:at-github";
 const NEW = "new";
 
 let host: FolderHost;
@@ -20,16 +22,18 @@ export function startAccounts(to: FolderHost) {
     localStorage.setItem(TIP_CLOSED, "1");
     render();
   };
+  const fromGitHub = !!sessionStorage.getItem(AT_GITHUB);
+  sessionStorage.removeItem(AT_GITHUB);
   accounts.start({
     changed(now) {
       const first = !started;
       started = true;
       account = now;
       render();
-      if (first && now) void reopen();
+      if (first && now) void (fromGitHub ? openProjects() : reopen());
     },
     choosePassword: () => void choosePassword(),
-    badLink: (message) => void tell("That link didn't work", `${message}. Links work only once, and run out after a while. Ask for a new one.`),
+    badLink: (message) => void (fromGitHub ? tell("GitHub login didn't work", `GitHub or Supabase said: ${message}`) : tell("That link didn't work", `${message}. Links work only once, and run out after a while. Ask for a new one.`)),
   });
 }
 
@@ -58,7 +62,7 @@ async function logIn(): Promise<boolean> {
   let next: Screen | undefined = "logIn";
   let email = "";
   while (next) {
-    const screen: Screen = next;
+    const screen = next as Screen;
     next = undefined;
     const emailBox = el("input", { name: "email", type: "email", required: true, autocomplete: "username", value: email });
     const link = (text: string, to: Screen) => {
@@ -69,7 +73,7 @@ async function logIn(): Promise<boolean> {
       };
       return el("button", { type: "button", class: "link", click: go }, text);
     };
-    const body: Node[] = [el("label", {}, "Email", emailBox)];
+    const body: Node[] = [...(screen === "reset" ? [] : [gitHubButton()]), el("label", {}, "Email", emailBox)];
 
     let message = "";
     if (screen === "logIn") {
@@ -93,6 +97,28 @@ async function logIn(): Promise<boolean> {
     if (message) await tell("Check your email", message);
   }
   return false;
+}
+
+/** Stays hidden until Supabase says that GitHub logins are turned on. */
+function gitHubButton() {
+  const problem = el("p", { role: "alert", hidden: true });
+  const button = el("button", { type: "button", class: "quiet" }, "Continue with GitHub");
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      await host.save(); // The page is about to go away.
+      sessionStorage.setItem(AT_GITHUB, "1");
+      await accounts!.logInWithGitHub();
+    } catch (error) {
+      sessionStorage.removeItem(AT_GITHUB);
+      problem.textContent = (error as Error).message;
+      problem.hidden = false;
+      button.disabled = false;
+    }
+  };
+  const box = el("div", { class: "steps", hidden: true }, button, problem, el("p", {}, "Or use your email:"));
+  void accounts!.hasGitHub().then((on) => (box.hidden = !on));
+  return box;
 }
 
 const address = (form: FormData) => String(form.get("email")).trim();

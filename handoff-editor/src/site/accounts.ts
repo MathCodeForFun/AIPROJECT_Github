@@ -40,8 +40,8 @@ async function database(): Promise<Database> {
 
 export const accounts: Accounts = {
   start(on) {
-    // Supabase puts the reason in the address when an emailed link fails.
-    const problem = new URLSearchParams(location.hash.slice(1)).get("error_description");
+    // Supabase puts the reason in the address when an emailed link or GitHub login fails.
+    const problem = new URLSearchParams(location.hash.slice(1)).get("error_description") ?? new URLSearchParams(location.search).get("error_description");
     auth = new AuthClient({ url: `${supabase.url}/auth/v1`, headers: { apikey: supabase.publishableKey }, storageKey: "handoff:login" });
     auth.onAuthStateChange((event, session) => {
       // Supabase waits for this function, so anything that calls it back has to happen afterwards.
@@ -57,6 +57,16 @@ export const accounts: Accounts = {
   },
   signUp: async (email, password) => !!checked(await auth.signUp({ email, password, options: { emailRedirectTo: here() } })).data.session,
   logIn: async (email, password) => void checked(await auth.signInWithPassword({ email, password })),
+  async hasGitHub() {
+    const response = await fetch(`${supabase.url}/auth/v1/settings`, { headers: { apikey: supabase.publishableKey } }).catch(() => undefined);
+    const settings = await response?.json().catch(() => undefined);
+    return settings?.external?.github === true;
+  },
+  async logInWithGitHub() {
+    // This asks GitHub only for the person's email and public profile, not for their repositories.
+    const { data } = checked(await auth.signInWithOAuth({ provider: "github", options: { redirectTo: here(), skipBrowserRedirect: true } }));
+    location.assign(data.url!);
+  },
   logOut: async () => void checked(await auth.signOut({ scope: "local" })), // Other computers stay logged in.
   resetPassword: async (email) => void checked(await auth.resetPasswordForEmail(email, { redirectTo: here() })),
   setPassword: async (password) => void checked(await auth.updateUser({ password })),

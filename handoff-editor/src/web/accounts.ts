@@ -16,7 +16,7 @@ export interface AccountEvents {
   changed(account: Account | undefined): void;
   /** They came from a "reset password" email. */
   choosePassword(): void;
-  /** They came from an email link that no longer works. */
+  /** They came from an email link, or from GitHub, and it didn't work. */
   badLink(message: string): void;
 }
 
@@ -26,6 +26,10 @@ export interface Accounts {
   signUp(email: string, password: string): Promise<boolean>;
   /** Throws if the email or password is wrong. */
   logIn(email: string, password: string): Promise<void>;
+  /** Whether people can log in with GitHub here. */
+  hasGitHub(): Promise<boolean>;
+  /** Leaves this page for GitHub, which sends the person back logged in. */
+  logInWithGitHub(): Promise<void>;
   logOut(): Promise<void>;
   /** Emails a link for choosing a new password. */
   resetPassword(email: string): Promise<void>;

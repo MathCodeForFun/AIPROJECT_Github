@@ -16,6 +16,7 @@ export class FakeSupabase {
   projects: Project[] = [];
   files: FileRow[] = [];
   confirmEmails = true;
+  gitHub = false;
   private next = 1;
 
   session(email: string) {
@@ -73,6 +74,8 @@ export class FakeSupabase {
   private auth(url: URL, method: string, body: any, uid: string | undefined, reply: (body: unknown, status?: number) => Response): Response {
     const known = this.users.get(body.email);
     switch (url.pathname.split("/").at(-1)) {
+      case "settings":
+        return reply({ external: { email: true, github: this.gitHub } });
       case "signup":
         if (!known) this.users.set(body.email, { id: `u${this.next++}`, password: body.password, confirmed: !this.confirmEmails });
         return reply(this.confirmEmails ? this.session(body.email).user : this.session(body.email));

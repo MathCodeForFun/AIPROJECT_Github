@@ -2,6 +2,7 @@ import type { Hunk } from "../core/diff";
 import type { Offer } from "../core/patterns";
 import { runKind } from "../core/run";
 import { AppState, Approval, DEFAULT_FILE, FinishRequest, Mode, MODELS, OneOffResult, Proposal, SERVICES, serviceOf } from "../shared";
+import { startAccounts } from "./account";
 import { api, ApiError, chat, KEY_NOTE } from "./api";
 import { $, ask, el, markdown } from "./dom";
 import { Editor } from "./editor";
@@ -531,6 +532,7 @@ window.addEventListener("beforeunload", (event) => {
   if (editor.tabs.some((tab) => editor.unsaved(tab))) event.preventDefault();
 });
 
+void startAccounts();
 void guard(async () => {
   state = await api<AppState>("state");
   editor.setAi(state.mode !== "manual");

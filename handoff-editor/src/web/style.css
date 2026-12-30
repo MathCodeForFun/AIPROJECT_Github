@@ -44,6 +44,10 @@ input:not([type=radio]), select, textarea { background: var(--raised); border: 1
 #folder { justify-self: start; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 .top-end { justify-self: end; display: flex; align-items: center; }
 #commit { padding-block: 2px; }
+#account { padding-block: 2px; margin-left: 4px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+button.link { padding: 0; background: none; color: var(--accent); text-decoration: underline; }
+dialog label.check { display: flex; align-items: center; gap: 6px; }
+dialog p.preview-note { padding: 8px 10px; border-radius: 5px; background: var(--warn); color: var(--text); }
 .steps { display: grid; gap: 10px; }
 .device-code { font-size: 22px; letter-spacing: 2px; user-select: all; }
 .changes { margin: 0; padding-left: 20px; max-height: 180px; overflow: auto; overflow-wrap: anywhere; }

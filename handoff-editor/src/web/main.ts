@@ -7,7 +7,7 @@ import { api, ApiError, chat, KEY_NOTE } from "./api";
 import { $, ask, el, markdown } from "./dom";
 import { Editor } from "./editor";
 import { FolderHost, openFolder } from "./folder";
-import { GitHubHost, openCommit, openGitHub } from "./github";
+import { GitHubHost, openCommit, openGitHub, renderAutoCommit, startAutoCommit } from "./github";
 import { closeRun, runFile } from "./run";
 
 let state: AppState;
@@ -313,6 +313,7 @@ function render() {
   const { repo, branch } = state.github;
   $("folder").title = `${repo ? `${repo} on GitHub, branch ${branch}` : state.root}\nOpen another folder`;
   $("commit").hidden = !repo;
+  renderAutoCommit(state);
   for (const radio of document.querySelectorAll<HTMLInputElement>("#modes input")) radio.checked = radio.value === state.mode;
   document.title = `${$("folder").textContent} - Handoff`;
   renderComposer();
@@ -538,5 +539,6 @@ void guard(async () => {
   render();
   await loadFiles();
   await openDefault();
+  startAutoCommit(gitHubHost());
   startAccounts(gitHubHost());
 });

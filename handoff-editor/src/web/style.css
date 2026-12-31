@@ -46,7 +46,11 @@ input:not([type=radio]), select, textarea { background: var(--raised); border: 1
 #commit { padding-block: 2px; }
 #account { padding-block: 2px; margin-left: 4px; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
 button.link { padding: 0; background: none; color: var(--accent); text-decoration: underline; }
-dialog label.check { display: flex; align-items: center; gap: 6px; }
+#auto { padding: 8px 12px; border-top: 1px solid var(--line); }
+#auto-status { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+#auto-status.bad { color: var(--bad); }
+label.check { cursor: pointer; }
+label.check, dialog label.check { display: flex; align-items: center; gap: 6px; }
 #tip { display: flex; align-items: flex-start; padding: 8px 0 8px 12px; border-top: 1px solid var(--line); font-size: 13px; }
 #tip span { flex: 1; }
 .steps { display: grid; gap: 10px; }

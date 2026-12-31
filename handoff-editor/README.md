@@ -24,6 +24,7 @@ To rename or delete a file, right-click it in the list or use the **⋯** button
 Click **GitHub**, sign in with the code it shows you, and pick a repository. This needs a one-time setup, described below.
 
 - Your changes stay drafts until you click **Commit**. All of them go into one commit.
+- **Auto-commit**, below the file list, copies your drafts to a branch called `handoff-drafts` about 2 minutes after your last change. It's off until you turn it on for a repository, and leaves out files that usually hold secrets. Your changes stay drafts, so click **Commit** when they're ready for your own branch.
 - To leave the current branch as it is, type a new branch name when you commit.
 - If someone else changed the same file, Handoff refuses to overwrite it and asks for a new branch.
 - Drafts are kept in the browser on the website, or in the `.handoff` folder in your home folder on your own computer. The sign-in itself is only kept in memory.

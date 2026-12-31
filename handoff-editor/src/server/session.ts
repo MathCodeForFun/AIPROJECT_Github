@@ -42,6 +42,7 @@ const bodies = {
   githubOpen: z.object({ repo: z.string(), branch: z.string().trim() }),
   githubChanges: z.object({}),
   githubCommit: z.object({ message: z.string().trim().min(1), branch: z.string().trim().min(1) }),
+  githubBackUp: z.object({ now: z.boolean() }),
   githubDiscard: z.object({}),
 };
 export type Route = keyof typeof bodies;
@@ -170,6 +171,9 @@ export class Session {
       case "githubCommit":
         this.mustBeIdle();
         return { ...(await this.repo().commit(body.message, body.branch)), state: this.state };
+      case "githubBackUp":
+        if (this.busy && !body.now) return { leftOut: [] }; // The AI is partway through. The page asks again soon.
+        return this.repo().backUp(body.now);
       case "githubDiscard":
         this.mustBeIdle();
         await this.repo().discard();

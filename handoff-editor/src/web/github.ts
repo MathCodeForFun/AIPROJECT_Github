@@ -1,5 +1,6 @@
 import { isSecretFile } from "../core/secrets";
-import type { AppState, GitHubChange, GitHubCode, GitHubRepo } from "../shared";
+import { BACKUP_BRANCH } from "../shared";
+import type { AppState, GitHubBackup, GitHubChange, GitHubCode, GitHubRepo } from "../shared";
 import { api } from "./api";
 import { $, ask, el } from "./dom";
 import type { FolderHost } from "./folder";
@@ -106,6 +107,84 @@ async function chooseRepo(host: GitHubHost) {
   }
   await done;
 }
+
+// ---- Auto-commit ----
+
+const LOOK_EVERY_MS = 30_000;
+const AFTER_PROBLEM_MS = 5 * 60_000;
+/** Kept for each repository, so turning it on for one never affects another. */
+const switchKey = (repo: string) => `handoff:auto-commit:${repo}`;
+/** Only what the user confirmed counts, not how the switch looks while they're still being asked. */
+const isOn = (repo: string | undefined) => !!repo && localStorage.getItem(switchKey(repo)) === "1";
+let shownFor: string | undefined;
+let backingUp = false;
+let notBefore = 0;
+
+export function startAutoCommit(host: GitHubHost) {
+  const box = $<HTMLInputElement>("auto-commit");
+  box.onchange = () => void toggle(host, box.checked);
+  setInterval(() => isOn(host.state.github.repo) && Date.now() >= notBefore && void backUp(host, false), LOOK_EVERY_MS);
+}
+
+/** Shows the switch for the open repository, if there is one. */
+export function renderAutoCommit({ github: { repo } }: AppState) {
+  if (repo === shownFor) return;
+  shownFor = repo;
+  notBefore = 0;
+  $("auto").hidden = !repo;
+  const on = isOn(repo);
+  $<HTMLInputElement>("auto-commit").checked = on;
+  status(on ? `On. Goes to ${BACKUP_BRANCH}.` : "Off");
+}
+
+function status(text: string | Node[], bad = false) {
+  $("auto-status").replaceChildren(...[text].flat());
+  $("auto-status").classList.toggle("bad", bad);
+}
+
+async function toggle(host: GitHubHost, on: boolean) {
+  const { repo } = host.state.github;
+  if (!repo) return;
+  if (!on) {
+    localStorage.removeItem(switchKey(repo));
+    return status("Off");
+  }
+  const agreed = await ask(
+    "Turn on auto-commit?",
+    [
+      el("p", {}, `About 2 minutes after your last change, Handoff will copy your drafts to a branch called ${BACKUP_BRANCH} in ${repo}. Your other branches change only when you click Commit.`),
+      el("p", {}, "If the repository is public, anyone can see that branch, including unfinished work. Files that usually hold secrets, such as .env, are left out."),
+      el("p", {}, "It works only while this page is open and you're signed in to GitHub."),
+    ],
+    "Turn on",
+    async () => localStorage.setItem(switchKey(repo), "1"),
+  );
+  if (!agreed) return void ($<HTMLInputElement>("auto-commit").checked = false);
+  status(`On. Goes to ${BACKUP_BRANCH}.`);
+  await host.save().catch(() => undefined); // The editor reports files it can't save.
+  await backUp(host, true);
+}
+
+async function backUp(host: GitHubHost, now: boolean) {
+  const { repo } = host.state.github;
+  if (!repo || backingUp) return;
+  backingUp = true;
+  try {
+    const { url, leftOut } = await api<GitHubBackup>("githubBackUp", { now });
+    if (host.state.github.repo !== repo || !isOn(repo)) return;
+    const without = leftOut.length ? ` Left out ${leftOut.join(", ")}, which may hold secrets.` : "";
+    const time = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    if (url) status([link(url, `Committed at ${time}`), document.createTextNode(`.${without}`)]);
+    else if (without) status(`On.${without}`);
+  } catch (error) {
+    notBefore = Date.now() + AFTER_PROBLEM_MS;
+    if (host.state.github.repo === repo && isOn(repo)) status(`Not committed. ${(error as Error).message}`, true);
+  } finally {
+    backingUp = false;
+  }
+}
+
+// ---- Commit ----
 
 export async function openCommit(host: GitHubHost) {
   await host.save();

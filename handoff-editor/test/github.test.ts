@@ -60,6 +60,7 @@ class FakeGitHub {
     if (pathname === "/repos/me/site") return reply(repo);
     const [, kind, rest = ""] = /^\/repos\/me\/site\/git\/(\w+)\/?(.*)$/.exec(pathname) ?? [];
     if (init.method === "GET") {
+      if (pathname.includes("/git/matching-refs/")) return reply([...this.refs].filter(([name]) => name.startsWith(pathname.split("/heads/")[1])).map(([name, sha]) => ({ ref: `refs/heads/${name}`, object: { sha } })));
       if (kind === "ref") return this.refs.has(rest.slice(6)) ? reply({ object: { sha: this.refs.get(rest.slice(6)) } }) : reply({}, 404);
       if (kind === "commits") return reply({ tree: { sha: this.commits.get(rest)!.tree } });
       if (kind === "trees") return reply({ truncated: false, tree: [...this.trees.get(rest)!].map(([name, e]) => ({ path: name, ...e, size: this.blobs.get(e.sha)?.length })) });
@@ -216,6 +217,64 @@ test("GitHub: an ended sign-in keeps the drafts", async () => {
   await assert.rejects(run("githubCommit", { message: "x", branch: "main" }), { status: 502, message: /sign-in has ended/ });
   assert.equal((await run("state")).github.user, undefined);
   assert.equal((await run("githubChanges")).length, 1);
+});
+
+test("Auto-commit: copies drafts to their own branch, leaves out secrets, and leaves main alone", async () => {
+  const run = await start();
+  const main = hub.refs.get("main")!;
+  hub.push({ "x.js": "x" }, "handoff-drafts-old"); // A similar name must not be mistaken for it.
+  assert.deepEqual(await run("githubBackUp", { now: true }), { leftOut: [] });
+  await save(run, "index.html", "one\n");
+  await save(run, ".env", "KEY=1");
+  await run("delete", { path: "src/a.js" });
+  const first = await run("githubBackUp", { now: true });
+  assert.match(first.url, /commit/);
+  assert.deepEqual(first.leftOut, [".env"]);
+  assert.deepEqual(Object.keys(hub.files("handoff-drafts")), ["index.html", "pic.png", "run.sh"]);
+  assert.equal(hub.refs.get("main"), main);
+  assert.ok(![...hub.blobs.values()].some((b) => b.toString() === "KEY=1"), "the secret never left this computer");
+  assert.equal((await run("githubChanges")).length, 3, "they are still drafts");
+  assert.equal((await run("state")).github.branch, "main");
+
+  const count = hub.commits.size;
+  assert.equal((await run("githubBackUp", { now: true })).url, undefined);
+  const again = await start(); // A reload finds the same drafts, which are already there.
+  assert.equal((await again("githubBackUp", { now: true })).url, undefined);
+  assert.equal(hub.commits.size, count);
+
+  // Earlier copies stay in the branch's history, and a proper commit still goes to main.
+  const before = hub.refs.get("handoff-drafts")!;
+  await save(again, "index.html", "two\n");
+  await again("githubBackUp", { now: true });
+  assert.equal(hub.commits.get(hub.refs.get("handoff-drafts")!)!.parents[0], before);
+  assert.match(hub.commits.get(hub.refs.get("handoff-drafts")!)!.message, /^Auto-commit: index\.html/);
+  await again("delete", { path: ".env" });
+  await again("githubCommit", { message: "Ready", branch: "main" });
+  assert.equal(hub.files()["index.html"], "two\r\n");
+  await save(again, "index.html", "three\n");
+  await again("githubBackUp", { now: true });
+  assert.deepEqual(hub.commits.get(hub.refs.get("handoff-drafts")!)!.parents.at(-1), hub.refs.get("main"));
+});
+
+test("Auto-commit: waits for a pause, but not forever", async (t) => {
+  let now = Date.now();
+  t.mock.method(Date, "now", () => now);
+  const run = await start();
+  const saved = async () => !!(await run("githubBackUp", { now: false })).url;
+  await save(run, "index.html", "0\n");
+  assert.equal(await saved(), false);
+  now += 119_000;
+  assert.equal(await saved(), false);
+  now += 2_000;
+  assert.equal(await saved(), true);
+  now += 600_000;
+  assert.equal(await saved(), false, "nothing new");
+  let minutes = 0;
+  for (; !(await saved()); minutes++) {
+    await save(run, "index.html", `typing ${minutes}\n`);
+    now += 60_000;
+  }
+  assert.equal(minutes, 10);
 });
 
 test("GitHub: the computer version keeps drafts in a file", async () => {

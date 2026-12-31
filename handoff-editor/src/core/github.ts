@@ -1,6 +1,8 @@
 import { GITHUB_CLIENT_ID } from "../shared";
-import type { GitHubChange, GitHubCode, GitHubRepo } from "../shared";
+import { BACKUP_BRANCH } from "../shared";
+import type { GitHubBackup, GitHubChange, GitHubCode, GitHubRepo } from "../shared";
 import { decode, encode, Loaded, MAX_BYTES, MAX_FILES, notFound, taken, tooBig, UserError } from "./files";
+import { isSecretFile } from "./secrets";
 import { mustFit, sortFiles, Store } from "./store";
 
 const API = "https://api.github.com";
@@ -121,9 +123,19 @@ interface Snapshot {
 /** What the user did to a file since the snapshot: new text, a file moved here as it was, or a deletion. */
 type Change = { base?: string } & ({ kind: "text"; text: string; mode: string } | ({ kind: "moved" } & Entry) | { kind: "deleted" });
 
+/** Auto-commit waits for a pause in the changes, but not forever. */
+export const PAUSE_MS = 2 * 60_000;
+export const LONGEST_WAIT_MS = 10 * 60_000;
+
 /** A repository on GitHub. Changes are kept as drafts until the user commits them. */
 export class GitHubFiles extends Store {
   private changes = new Map<string, Change>();
+  /** The changes as they were at the last auto-commit. Every change makes a new map, so comparing the two is enough. */
+  private backedUp: Map<string, Change> | undefined;
+  /** The commit those changes were made on. */
+  private backedUpOn = "";
+  private lastChange = Date.now();
+  private waitingSince = Date.now();
   private readonly blobs = new Map<string, Loaded>();
 
   private constructor(private readonly github: GitHub, readonly repo: string, public branch: string, private at: Snapshot, private readonly drafts?: Drafts) {
@@ -225,6 +237,8 @@ export class GitHubFiles extends Store {
     const next = new Map(this.changes);
     edit(next);
     this.keep(next);
+    this.lastChange = Date.now();
+    if (this.backedUp === this.changes || !this.changes.size) this.waitingSince = this.lastChange;
     this.changes = next;
   }
 
@@ -251,11 +265,7 @@ export class GitHubFiles extends Store {
         const clashes = [...this.changes].filter(([path, change]) => parent.files.get(path)?.sha !== change.base).map(([path]) => path);
         if (clashes.length) throw new UserError(`Someone also changed ${clashes.join(", ")} on GitHub. To keep both versions, type a new branch name here, then combine them on GitHub.`);
       }
-      const tree = [...this.changes].map(([path, change]) => {
-        if (change.kind === "deleted") return { path, mode: "100644", type: "blob", sha: null };
-        return { path, mode: change.mode, type: "blob", ...(change.kind === "text" ? { content: change.text } : { sha: change.sha }) };
-      });
-      const { sha: treeSha } = await this.github.call("POST", `${git}/trees`, { base_tree: parent.tree, tree }, { 404: "GitHub didn't allow this change. You may not have permission to edit this repository." });
+      const treeSha = await this.makeTree(parent.tree, [...this.changes]);
       const commit = await this.github.call("POST", `${git}/commits`, { message, tree: treeSha, parents: [parent.commit] });
       // Read back before the branch moves, so nothing can fail once the commit is in place.
       const next = await snapshot(this.github, this.repo, commit.sha);
@@ -266,6 +276,51 @@ export class GitHubFiles extends Store {
       this.branch = branch;
       this.at = next;
       return { url: commit.html_url };
+    });
+  }
+
+  private async makeTree(base: string, changes: [string, Change][]): Promise<string> {
+    const tree = changes.map(([path, change]) => {
+      if (change.kind === "deleted") return { path, mode: "100644", type: "blob", sha: null };
+      return { path, mode: change.mode, type: "blob", ...(change.kind === "text" ? { content: change.text } : { sha: change.sha }) };
+    });
+    return (await this.github.call("POST", `/repos/${this.repo}/git/trees`, { base_tree: base, tree }, { 404: "GitHub didn't allow this change. You may not have permission to edit this repository." })).sha;
+  }
+
+  /**
+   * Auto-commit: copies the drafts to their own branch. They stay drafts here, so the user can still commit them properly.
+   * It only ever adds to that branch, so earlier copies stay in its history. Unless `now` is set, it waits for a pause.
+   */
+  async backUp(now: boolean): Promise<GitHubBackup> {
+    const time = Date.now();
+    const settled = time - this.lastChange >= PAUSE_MS || time - this.waitingSince >= LONGEST_WAIT_MS;
+    if (this.backedUp === this.changes || !this.changes.size || !(now || settled)) return { leftOut: [] };
+    return this.exclusive(async () => {
+      const { changes, at } = this;
+      // Nobody looks these commits over first, so secrets must not slip in.
+      const isRisky = ([path, change]: [string, Change]) => change.kind !== "deleted" && isSecretFile(path);
+      const leftOut = [...changes].filter(isRisky).map(([path]) => path);
+      const safe = [...changes].filter((entry) => !isRisky(entry));
+      const done = (url?: string) => {
+        this.backedUp = changes;
+        this.backedUpOn = at.commit;
+        return { url, leftOut };
+      };
+      if (!safe.length) return done();
+
+      const git = `/repos/${this.repo}/git`;
+      const refs: { ref: string; object: { sha: string } }[] = await this.github.call("GET", `${git}/matching-refs/heads/${BACKUP_BRANCH}`);
+      const last = refs.find(({ ref }) => ref === `refs/heads/${BACKUP_BRANCH}`)?.object.sha;
+      const tree = await this.makeTree(at.tree, safe);
+      if (last && (await this.github.call("GET", `${git}/commits/${last}`)).tree.sha === tree) return done(); // Already there, such as after a reload.
+      const parents = !last ? [at.commit] : last === at.commit || this.backedUpOn === at.commit ? [last] : [last, at.commit];
+      const names = safe.map(([path]) => path);
+      const message = `Auto-commit: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}`;
+      const commit = await this.github.call("POST", `${git}/commits`, { message, tree, parents });
+      const explain = { 422: `GitHub didn't accept the change to ${BACKUP_BRANCH}. The branch may be protected, or may have just changed.` };
+      if (last) await this.github.call("PATCH", `${git}/refs/heads/${BACKUP_BRANCH}`, { sha: commit.sha, force: false }, explain);
+      else await this.github.call("POST", `${git}/refs`, { ref: `refs/heads/${BACKUP_BRANCH}`, sha: commit.sha }, explain);
+      return done(commit.html_url);
     });
   }
 

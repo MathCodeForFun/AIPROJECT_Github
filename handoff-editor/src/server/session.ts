@@ -7,7 +7,7 @@ import { Ai, AiError } from "./ai";
 import { Chat, Commands } from "./chat";
 
 const file = z.string().min(1);
-const mode = z.enum(["manual", "assist", "auto"]);
+const mode = z.enum(["assist"]);
 
 const bodies = {
   state: z.object({}),

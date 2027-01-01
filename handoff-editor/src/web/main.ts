@@ -283,7 +283,7 @@ function renderTabs() {
   const has = !!editor.active;
   $("editor").hidden = !has;
   $("welcome").hidden = has;
-  $("run").hidden = !has || !runKind(editor.active!.path);
+  $("run").hidden = false;
   $("conflict").hidden = editor.active?.conflict === undefined;
   $("save-state").textContent = !has ? "" : editor.tabs.some((tab) => editor.unsaved(tab)) ? "Saving…" : savedLabel();
   for (const button of $("tree").querySelectorAll<HTMLElement>("button[data-path]")) button.setAttribute("aria-current", String(button.dataset.path === editor.active?.path));

@@ -2,7 +2,6 @@ import type { Hunk } from "../core/diff";
 import type { Offer } from "../core/patterns";
 import { runKind } from "../core/run";
 import { AppState, Approval, DEFAULT_FILE, FinishRequest, Mode, MODELS, OneOffResult, Proposal, SERVICES, serviceOf } from "../shared";
-import { startAccounts } from "./account";
 import { api, ApiError, chat, KEY_NOTE } from "./api";
 import { $, ask, el, markdown } from "./dom";
 import { Editor } from "./editor";
@@ -286,7 +285,7 @@ function renderTabs() {
   $("welcome").hidden = has;
   $("run").hidden = !has || !runKind(editor.active!.path);
   $("conflict").hidden = editor.active?.conflict === undefined;
-  $("save-state").textContent = !has ? "" : editor.tabs.some((tab) => editor.unsaved(tab)) ? "Saving…" : state?.github.repo ? "Draft saved" : state?.project ? "Saved to your account" : "Saved";
+  $("save-state").textContent = !has ? "" : editor.tabs.some((tab) => editor.unsaved(tab)) ? "Saving…" : state?.github.repo ? "Draft saved" : "Saved";
   for (const button of $("tree").querySelectorAll<HTMLElement>("button[data-path]")) button.setAttribute("aria-current", String(button.dataset.path === editor.active?.path));
 }
 
@@ -539,6 +538,4 @@ void guard(async () => {
   render();
   await loadFiles();
   await openDefault();
-  startAutoCommit(gitHubHost());
-  startAccounts(gitHubHost());
-});
+  startAutoCommit(gitHubHost());});

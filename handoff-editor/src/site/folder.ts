@@ -1,6 +1,5 @@
 import { decode, MAX_BYTES, tooBig } from "../core/files";
 import type { AppState } from "../shared";
-import { openAccount } from "../web/account";
 import { $, el } from "../web/dom";
 import type { FolderHost } from "../web/folder";
 import { api, canPickFolder, pickFolder, useBrowserFiles } from "./api";
@@ -56,10 +55,7 @@ export async function openFolder(host: FolderHost) {
     el(
       "form",
       { submit: (event: Event) => event.preventDefault() },
-      el("h2", {}, "Your files"),
-      el("p", {}, "Projects in your account are private to you, and open on any computer."),
-      el("div", { class: "row" }, el("button", { type: "button", click: () => (dialog.close(), setTimeout(openAccount)) }, "Your account")),
-      ...(canPickFolder()
+      el("h2", {}, "Your files"),      ...(canPickFolder()
         ? [
             el("p", {}, "Work on a folder on your computer. Changes are saved straight into it."),
             el("div", { class: "row" }, el("button", { type: "button", click: change(pickFolder) }, "Open a folder")),

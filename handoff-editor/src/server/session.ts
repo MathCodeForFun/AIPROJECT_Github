@@ -51,10 +51,7 @@ export const isRoute = (name: string): name is Route => Object.hasOwn(bodies, na
 export interface Place {
   /** What to show as the project's location. */
   root: string;
-  files: Files;
-  /** The id of the project, if it's kept in someone's account. */
-  project?: string;
-  /** Left out where commands can't run, such as on a website. */
+  files: Files;  /** Left out where commands can't run, such as on a website. */
   commands?: Commands;
 }
 
@@ -74,9 +71,9 @@ export class Session {
   }
 
   get state(): AppState {
-    const { root, files, project } = this.place;
+    const { root, files } = this.place;
     const open = files instanceof GitHubFiles ? { repo: files.repo, branch: files.branch } : {};
-    return { ...this.settings, root, project, github: { user: this.github.user, ...open } };
+    return { ...this.settings, root, github: { user: this.github.user, ...open } };
   }
 
   private repo(): GitHubFiles {

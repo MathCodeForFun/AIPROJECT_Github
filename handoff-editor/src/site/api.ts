@@ -16,7 +16,7 @@ export class ApiError extends Error {
 
 export const KEY_NOTE = "The key is sent only to the service it belongs to. This page keeps it in memory and forgets it when you reload or close the page.";
 
-export const browserFiles = { root: "Files in this browser", files: new BrowserFiles(localStorage) };
+const browserFiles = { root: "Files in this browser", files: new BrowserFiles(localStorage) };
 const session = new Session(browserFiles, true, localStorage);
 
 // Give visitors something to try, once. "1" marks those who only got the older hello.js.
@@ -88,7 +88,7 @@ export async function pickFolder(): Promise<AppState | undefined> {
 
 export const useBrowserFiles = () => openPlace(browserFiles);
 
-export function openPlace(place: Parameters<Session["open"]>[0]): AppState {
+function openPlace(place: Parameters<Session["open"]>[0]): AppState {
   try {
     return structuredClone(session.open(place));
   } catch (error) {

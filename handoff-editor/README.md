@@ -35,7 +35,7 @@ Click **GitHub**, sign in with the code it shows you, and pick a repository. Thi
 The owner of the site does this once:
 
 1. On GitHub, open **Settings > Developer settings > OAuth apps** and click **New OAuth app**.
-2. Enter a name and your site's address. For the callback URL, use the Supabase one described under [Accounts](#accounts) if people log in with GitHub, or the site's address if not.
+2. Enter a name and your site's address. Use the site's address as the callback URL too. Handoff doesn't use it.
 3. Tick **Enable Device Flow** and register the app.
 4. Copy the **Client ID** into `GITHUB_CLIENT_ID` in `src/shared.ts`. It isn't a secret. Never put a client secret in the code.
 
@@ -107,19 +107,6 @@ This makes `dist-site`, a version that runs entirely in the page. Upload that fo
 - Files are kept in the visitor's browser. In Chrome and Edge, visitors can open a real folder instead.
 - The AI can't run commands.
 - Each visitor pastes their own API key, which goes only to the service it belongs to. Never put a key in the site's files, because anyone could read it.
-
-### Accounts
-
-Visitors can use the site without an account. If they sign up, they can keep projects in it that only they can open, on any computer. [Supabase](https://supabase.com) checks passwords and stores the projects. Accounts exist only on the website, not in the version on your computer.
-
-To set it up:
-
-1. Create a Supabase project, and put its URL and **publishable** key in `src/site/supabase.json`. Both are meant to be public. Never use a secret or `service_role` key.
-2. Paste `supabase/schema.sql` into Supabase's **SQL Editor** and run it. It holds the rules that keep projects private.
-3. In **Authentication > URL Configuration**, set **Site URL** to your site's address, and add any other address you use to **Redirect URLs**, such as `http://localhost:62190/**`.
-4. Before other people sign up, set up your own email service under **Authentication > SMTP**. Supabase's built-in one only sends to members of your Supabase organization, and only 2 emails an hour.
-
-To let people log in with GitHub, create a GitHub OAuth app whose callback URL is `https://YOUR-PROJECT.supabase.co/auth/v1/callback`. Then turn on GitHub in Supabase under **Authentication > Sign In / Providers**, and paste in the app's client ID and client secret there. The secret belongs only in Supabase, never in this code. The button appears by itself once this is done. The same OAuth app can also be used for [editing repositories](#set-up-github-sign-in). Logging in doesn't give Handoff access to anyone's repositories.
 
 `dist-site/_headers` holds the site's security rules, and `dist-site/_redirects` passes GitHub sign-in requests on to GitHub. Both are in Netlify's format, and another host may need them set up differently.
 

@@ -3,6 +3,7 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { Effort, Model, Service, serviceOf } from "../shared";
 import { AiError } from "./aiError";
+import { askBuilder } from "./builder";
 import { askOpenRouter } from "./openrouter";
 
 export { AiError };
@@ -71,6 +72,7 @@ export class Ai {
   }): Promise<Message> {
     const { model, effort } = this.getSettings();
     const service = serviceOf(model);
+    if (service === "builder") return askBuilder(request);
     let key = this.getKey(service);
     if (service === "openrouter") {
       if (!this.inBrowser) key ??= process.env.OPENROUTER_API_KEY;

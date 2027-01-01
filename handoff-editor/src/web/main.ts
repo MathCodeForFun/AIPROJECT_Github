@@ -394,7 +394,7 @@ async function openSettings() {
     [
       el("label", {}, "Model", select("model", Object.entries(MODELS), state.model)),
       el("label", {}, "How hard the AI works", select("effort", [["low", "Low (fastest)"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Extra high (slowest, costs most)"]], state.effort)),
-      el("div", { class: "row" }, el("button", { type: "button", class: "quiet", click: () => ($<HTMLDialogElement>("dialog").close(), setTimeout(connect)) }, `Change ${service().name} key`)),
+      ...(service().keyHelp ? [el("div", { class: "row" }, el("button", { type: "button", class: "quiet", click: () => ($<HTMLDialogElement>("dialog").close(), setTimeout(connect)) }, `Change ${service().name} key`))] : []),
     ],
     "Save",
     async (form) => void (state = await api<AppState>("settings", Object.fromEntries(form))),

@@ -16,6 +16,8 @@ const CONTEXT = 3;
 export const normalizeEol = (text: string) => text.replace(/\r\n?/g, "\n");
 
 export function computeHunks(oldText: string, newText: string): Hunk[] {
+  // An empty file counts as one blank line, which could match a blank line in the new text and split a new file in two.
+  if (oldText === "" && newText !== "") return [{ id: 0, oldStart: 0, oldLines: [""], newLines: normalizeEol(newText).split("\n"), before: [], after: [] }];
   const parts = diffArrays(normalizeEol(oldText).split("\n"), normalizeEol(newText).split("\n"));
   const hunks: Hunk[] = [];
   let line = 0;

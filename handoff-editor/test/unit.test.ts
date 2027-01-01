@@ -44,6 +44,13 @@ test("text can be proposed for an empty file", () => {
   assert.equal(applyHunkAt("", hunk, locateHunk("", hunk, 0)!), "hello");
 });
 
+test("a new file is one change, even with blank lines in it", () => {
+  const text = lines("a", "", "b", "");
+  const hunks = computeHunks("", text);
+  assert.equal(hunks.length, 1);
+  assert.equal(applyHunkAt("", hunks[0], locateHunk("", hunks[0], 0)!), text);
+});
+
 test("text edits need exactly one match and ignore CRLF differences", () => {
   assert.equal(applyTextEdits("a\r\nb", [{ old_text: "a\nb", new_text: "c" }]), "c");
   assert.throws(() => applyTextEdits("x x", [{ old_text: "x", new_text: "y" }]), EditError);

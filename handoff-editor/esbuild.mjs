@@ -47,7 +47,7 @@ if (process.argv.includes("--site")) {
   await Promise.all([writeFile("dist-site/index.html", html), writeFile("dist-site/_headers", siteHeaders), ...["style.css", "run.html"].map((name) => copyFile(`src/web/${name}`, `dist-site/${name}`))]);
 } else if (process.argv.includes("--tests")) {
   await rm("dist-test", { recursive: true, force: true });
-  await build({ ...node, entryPoints: ["test/unit.test.ts", "test/server.test.ts", "test/site.test.ts", "test/openrouter.test.ts", "test/auth.test.ts", "test/github.test.ts"], outdir: "dist-test", sourcemap: true });
+  await build({ ...node, entryPoints: ["test/unit.test.ts", "test/server.test.ts", "test/site.test.ts", "test/openrouter.test.ts", "test/builder.test.ts", "test/auth.test.ts","test/github.test.ts"], outdir: "dist-test", sourcemap: true });
 } else {
   await rm("dist", { recursive: true, force: true });
   await Promise.all([

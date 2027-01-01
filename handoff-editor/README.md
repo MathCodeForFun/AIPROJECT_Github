@@ -90,9 +90,19 @@ This makes `dist-site`, a version that runs entirely in the page. Upload that fo
 
 `dist-site/_headers` holds the site's security rules in Netlify's format. Another host may need them set up differently.
 
-### Let visitors sign in with GitHub
+### Edit GitHub repositories
 
-Signing in is optional, and for now it only shows the visitor's GitHub username. Files still stay in their browser. Handoff asks for no access to repositories.
+On the website, click **Repositories**, allow access on GitHub, and pick one.
+
+- Your changes stay drafts in the browser until you click **Commit**. All of them go into one commit.
+- To leave the current branch as it is, type a new branch name when you commit.
+- If someone else changed the same file, Handoff refuses to overwrite it and asks for a new branch.
+- The chat can read and edit the open repository like any other project, so the AI service sees the files it reads.
+- An organization may have to approve the OAuth app before its repositories can be opened.
+
+### Set up GitHub sign-in
+
+Signing in is optional. **Sign in** only reads the visitor's GitHub username. **Repositories** asks for more: GitHub's `repo` permission, which covers every repository they can use, because OAuth apps can't ask for just one. That access is kept in an encrypted cookie for up to 30 days, and signing out cancels it on GitHub.
 
 This needs Netlify to build the site from your repository, because it runs the code in `netlify/functions`. Uploading `dist-site` by hand leaves that out. To set it up once:
 
@@ -115,4 +125,4 @@ npm test
 - `src/server`: files, the chatbot and its tools, and the local web server
 - `src/web`: the page
 - `src/site`: what the website uses in place of the local server
-- `netlify/functions`: GitHub sign-in for the website
+- `netlify/functions`: GitHub sign-in for the website, which `src/site/github.ts` uses

@@ -3,6 +3,7 @@ import type { AppState } from "../shared";
 import { $, el } from "../web/dom";
 import type { FolderHost } from "../web/folder";
 import { api, canPickFolder, pickFolder, useBrowserFiles } from "./api";
+import { openRepositories } from "./github";
 
 /** Takes the place of src/web/folder.ts on the website, where a page can't open a folder by its path. */
 export async function openFolder(host: FolderHost) {
@@ -55,7 +56,10 @@ export async function openFolder(host: FolderHost) {
     el(
       "form",
       { submit: (event: Event) => event.preventDefault() },
-      el("h2", {}, "Your files"),      ...(canPickFolder()
+      el("h2", {}, "Your files"),
+      el("p", {}, "Edit a repository you have on GitHub."),
+      el("div", { class: "row" }, el("button", { type: "button", click: () => (dialog.close(), setTimeout(openRepositories)) }, "Open a repository")),
+      ...(canPickFolder()
         ? [
             el("p", {}, "Work on a folder on your computer. Changes are saved straight into it."),
             el("div", { class: "row" }, el("button", { type: "button", click: change(pickFolder) }, "Open a folder")),

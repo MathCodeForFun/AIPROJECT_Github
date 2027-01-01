@@ -167,7 +167,7 @@ export class Session {
     }
   }
 
-  private mustBeIdle() {
+  mustBeIdle() {
     if (this.busy) throw new UserError("The AI is still working. Stop it or wait for it to finish.", 409);
   }
 }

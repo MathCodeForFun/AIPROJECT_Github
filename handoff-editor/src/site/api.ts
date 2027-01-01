@@ -2,6 +2,7 @@ import { z } from "zod";
 import { describe, Route, Session } from "../server/session";
 import { AppState, ChatEvent, DEFAULT_FILE, Selection } from "../shared";
 import { BrowserFiles, PickedFolder } from "./files";
+import { GitHub, GitHubFiles } from "./repository";
 import { STARTER } from "./starter";
 
 /** Takes the place of src/web/api.ts on the website. Everything the local server does happens here, in the page. */
@@ -90,8 +91,27 @@ export const useBrowserFiles = () => openPlace(browserFiles);
 
 function openPlace(place: Parameters<Session["open"]>[0]): AppState {
   try {
-    return structuredClone(session.open(place));
+    const state = structuredClone(session.open(place));
+    repository = place.files instanceof GitHubFiles ? place.files : undefined;
+    return state;
   } catch (error) {
     throw toApiError(error);
   }
+}
+
+// ---- GitHub repositories ----
+
+export const gitHub = new GitHub();
+let repository: GitHubFiles | undefined;
+export const currentRepository = () => repository;
+
+export async function openRepository(name: string, branch: string): Promise<AppState> {
+  const files = await GitHubFiles.open(gitHub, name, branch, localStorage);
+  return openPlace({ root: files.repo, files });
+}
+
+/** Commits or discards, but never while the AI is partway through its edits. */
+export async function changeRepository<T>(work: (files: GitHubFiles) => Promise<T>): Promise<T> {
+  session.mustBeIdle();
+  return work(repository!);
 }

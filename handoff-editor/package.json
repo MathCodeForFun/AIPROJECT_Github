@@ -11,6 +11,7 @@
     "build": "node esbuild.mjs",
     "start": "node esbuild.mjs && node dist/server.mjs",
     "site": "node esbuild.mjs --site",
+    "train": "node train.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node esbuild.mjs --tests && node --test dist-test/"
   },

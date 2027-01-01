@@ -34,7 +34,7 @@ To stay connected on your own computer, set `OPENROUTER_API_KEY` before you star
 
 ### Use the Code Builder without a key
 
-The Code Builder isn't a trained model. It looks for words it knows in your message and puts together ready-made code written for Handoff. It works inside Handoff, so your messages and files aren't sent to an AI service.
+The Code Builder is a small machine learning model that comes with Handoff. It learned from example requests to recognize what you're asking for, and it answers with ready-made code. It doesn't write new code of its own the way the large models do. It works inside Handoff, so your messages and files aren't sent to an AI service.
 
 It can build common page parts (menus, forms, to-do lists, quizzes and more), write simple styles, write small JavaScript and Python functions, and explain basic ideas. For example:
 
@@ -42,7 +42,9 @@ It can build common page parts (menus, forms, to-do lists, quizzes and more), wr
 - "Make the heading blue and centered"
 - "Write a function that reverses text"
 
-It can't fix bugs or write something it has no code for. Send "help" to see what it knows. To teach it more, add to the lists in `src/core/builder`.
+It writes only HTML, CSS, JavaScript and Python. It can't fix bugs or write something it has no code for. Send "help" to see what it knows.
+
+To teach it new wording, add examples to `src/core/builder/examples.ts` and run `npm run train`. New things to build also need code in `page.ts` or `functions.ts`, next to it.
 
 ## Choose how much the AI does
 
@@ -134,7 +136,7 @@ npm test
 ```
 
 - `src/core`: finding changes, gaps and repeated edits, and path checks
-- `src/core/builder`: the words and ready-made code the Code Builder uses
+- `src/core/builder`: the Code Builder's model, its training examples and its ready-made code
 - `src/server`: files, the chatbot and its tools, and the local web server
 - `src/web`: the page
 - `src/site`: what the website uses in place of the local server

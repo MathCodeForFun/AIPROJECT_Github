@@ -2,12 +2,14 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { Script } from "node:vm";
 import { FUNCTION_TOPICS, writeFunction } from "../src/core/builder/functions";
-import { readDetails } from "../src/core/builder/language";
+import { findTopics, readDetails } from "../src/core/builder/language";
+import { classifier } from "../src/core/builder/model";
 import { addPart, newPage, PAGE_TOPICS } from "../src/core/builder/page";
 import { fillFor, makePlan, repeatEdit } from "../src/server/builder";
 import { Session } from "../src/server/session";
 import type { ChatEvent, Proposal } from "../src/shared";
 import { BrowserFiles } from "../src/site/files";
+import { UNSEEN } from "./requests";
 
 let session: Session;
 let files: BrowserFiles;
@@ -70,6 +72,7 @@ test("plain requests are understood", () => {
     ["how do I make a table?", "say"],
     ["fix the bug in my code", "say"],
     ["hello", "say"],
+    ["make a counter and a timer", "page: counter countdown"],
     ["delete the footer", "say"],
     ["don't add a footer", "say"],
     ["change the heading to say Hello", "say"],
@@ -87,6 +90,40 @@ test("plain requests are understood", () => {
     ["make the page dark", "style: body { background: #16191c; color: #eee; }"],
     ["remove duplicates from a list", "js: unique", "app.js"],
   ]) assert.equal(understood(text, open), expected, text);
+});
+
+test("the model understands requests it wasn't trained on, better than matching words does", (t) => {
+  const topics = [...PAGE_TOPICS, ...FUNCTION_TOPICS];
+  assert.deepEqual(classifier().labels, topics.map((topic) => topic.id), "Run npm run train.");
+  const sorted = (ids: string[]) => ids.sort().join(" ");
+  const score = (read: (request: string) => string[]) => {
+    const wrong = UNSEEN.filter(([request, expected]) => sorted(read(request)) !== sorted(expected.split(" ")));
+    return { right: UNSEEN.length - wrong.length, wrong: wrong.map(([request, expected]) => `${request} => ${read(request)} (not ${expected || "nothing"})`) };
+  };
+  const covered = (ids: string[]) => ids.filter((id) => !ids.some((other) => topics.find((topic) => topic.id === other)?.covers?.includes(id)));
+  const model = score((request) => covered(classifier().guess(request).flatMap((g) => (g.chance >= 0.5 ? [g.id] : []))).concat([]));
+  const matching = score((request) => findTopics(request, topics).map((found) => found.topic.id));
+  t.diagnostic(`model ${model.right}, matching words ${matching.right}, of ${UNSEEN.length}\n${model.wrong.join("\n")}`);
+  assert.ok(model.right > matching.right);
+  assert.ok(model.right >= UNSEEN.length * 0.75, model.wrong.join("\n"));
+});
+
+test("languages it doesn't know are refused, not swapped", () => {
+  for (const [text, open, expected] of [
+    ["write a Java function that reverses text", "", /can't write Java\./],
+    ["create a SQL table", "index.html", /can't write SQL\./],
+    ["sort a list in C++", "", /can't write C\+\+\./],
+    ["write C# code to sort a list", "", /can't write C#\./],
+    ["sort a list in Go", "", /can't write Go\./],
+    ["write a C program that prints hello world", "", /can't write C\./],
+    ["write a function that reverses text", "Main.java", /language of this file/],
+  ] as const) {
+    const plan = makePlan(text, open);
+    assert.ok(plan.kind === "say", text);
+    assert.match(plan.text, expected);
+  }
+  assert.equal(understood("write a JavaScript function that reverses text", "Main.java"), "js: reverse");
+  assert.equal(understood("make a page about java coffee with a footer"), "new page: hero footer");
 });
 
 test("questions get an explanation, not a file", () => {

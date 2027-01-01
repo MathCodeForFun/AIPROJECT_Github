@@ -1,12 +1,13 @@
 import { definedName, FUNCTION_TOPICS, FunctionTopic, Language, writeFunction } from "../core/builder/functions";
-import { Details, findTopics, readDetails, slug, Topic } from "../core/builder/language";
+import { capital, Details, findTopics, readDetails, slug, Topic } from "../core/builder/language";
 import { addCss, addPart, asSnippet, newPage, PAGE_TOPICS, PageTopic } from "../core/builder/page";
+import { classifier } from "../core/builder/model";
 import { findStyles, Style, writeStyles } from "../core/builder/styles";
 import type { Message, MessageParam } from "./ai";
 
 /**
- * The Code Builder. It isn't a machine learning model: it looks for known ideas in a request and puts ready-made code
- * together. It answers in the same form as a model, so the chat treats it like one. Nothing leaves the computer.
+ * The Code Builder. A small machine learning model works out what a request is about, and then ready-made code is put
+ * together to match. It answers in the same form as the big models, so the chat treats it like one. Nothing leaves the computer.
  */
 
 const HELP = `I can build these:
@@ -16,7 +17,7 @@ const HELP = `I can build these:
 
 Try "make a page about space with a navbar with Home, Planets and Stars, a quiz and a footer", "make the heading blue and centered", or "write a function that reverses text".
 
-I match words to ready-made code, so I can't fix bugs or write something completely new. For that, choose another model in **Settings**.`;
+I'm a small model that learned to recognize requests, and I answer them with ready-made code. I can't fix bugs or write something completely new. For that, choose another model in **Settings**.`;
 
 const IDEAS: (Topic & { text: string })[] = [
   { id: "variable", phrases: ["variable", "let const"], text: "A **variable** is a name for a value, so you can use it later. In JavaScript, use `const` if it never changes and `let` if it does:\n```\nconst name = \"Sam\";\nlet score = 0;\nscore = score + 1;\n```" },
@@ -48,12 +49,32 @@ const MAKES_NEW = /\b(?:make|create|build|write|generate|start|design|code|need|
 const CHANGES = /^(?:(?!\b(?:add|make|create|build|write|insert)\b)[\s\S])*?\b(?:remove|delete|get rid|take (?:out|away)|don't|do not|hide|fix|debug|change|replace|rename|move|refactor|improve)\b/i;
 const BROKEN = /\b(?:doesn't|does not|isn't|is not|won't|not working|broken|error|bug)\b/i;
 
+/** Languages it can't write. The first few are also ordinary words, so they only count next to a word about code. */
+const OTHER_LANGUAGE = /\b(?:in|using|with) (c\+\+|c#|c|r|go|rust|ruby|swift|dart|scala|java|sql|php|kotlin|typescript|perl)(?![\w+#])(?! ?script)|\b(c|r|go|rust|ruby|swift|dart|scala|java|sql|php|kotlin|typescript|perl|bash|matlab) (?:functions?|programs?|code|scripts?|class|classes|query|queries|table|loops?|method)\b|\b(java|sql|php|kotlin|typescript|golang|matlab|mysql)\b|(c\+\+|c#)/i;
+const OTHER_FILE = /\.(?:java|sql|php|c|h|cpp|cc|hpp|cs|ts|tsx|jsx|kt|go|rs|rb|swift|r|dart|scala|pl|sh|lua|m)$/i;
+const SPELLED: Record<string, string> = { sql: "SQL", php: "PHP", mysql: "MySQL", typescript: "TypeScript", golang: "Go", matlab: "MATLAB" };
+
+const SURE = 0.5;
+const UNSURE = 0.2;
+
+/** The topics the model recognizes, in the order the request mentions them. */
+function recognize<T extends Topic>(request: string, topics: T[], least = SURE) {
+  const found = classifier()
+    .guess(request)
+    .flatMap(({ id, chance, at }) => {
+      const topic = topics.find((t) => t.id === id);
+      return topic && chance >= least ? [{ topic, chance, at }] : [];
+    });
+  return found.filter((one) => !found.some((other) => other.topic.covers?.includes(one.topic.id))).sort((a, b) => a.at - b.at);
+}
+
 export function makePlan(request: string, openFile = ""): Plan {
+  if (/^\s*(?:hi|hello|hey|help|thanks|thank you)\b[\s\w]{0,12}[.!?]*\s*$/i.test(request)) return { kind: "say", text: HELP };
   const { rest, ...details } = readDetails(request);
   const asked = QUESTION.test(request);
-  const pages = findTopics(rest, PAGE_TOPICS);
-  const functions = findTopics(rest, FUNCTION_TOPICS);
-  const strongest = (found: { strength: number }[]) => Math.max(0, ...found.map((f) => f.strength));
+  const pages = recognize(rest, PAGE_TOPICS);
+  const functions = recognize(rest, FUNCTION_TOPICS);
+  const strongest = (found: { chance: number }[]) => Math.max(0, ...found.map((f) => f.chance));
   const isCode = /\b(?:functions?|javascript|python|js|loop|method|algorithm)\b/i.test(rest) || (/\.(?:m?js|py)$/i.test(openFile) && !/\b(?:page|html|website|site)\b/i.test(rest));
   const language: Language = /\bpython\b|\.py\b/i.test(request) || (/\.py$/i.test(openFile) && !/\b(?:javascript|js)\b/i.test(request)) ? "py" : "js";
 
@@ -64,13 +85,19 @@ export function makePlan(request: string, openFile = ""): Plan {
     const idea = findTopics(rest, IDEAS)[0];
     if (idea) return { kind: "say", text: idea.topic.text };
   }
+  const fresh = MAKES_NEW.test(rest);
+  const other = OTHER_LANGUAGE.exec(rest);
+  const unknown = other && (!fresh || other[1]) ? (other[1] ?? other[2] ?? other[3] ?? other[4]) : undefined;
+  if (unknown || (isCode && OTHER_FILE.test(openFile) && !/\b(?:javascript|js|python)\b/i.test(rest))) {
+    const name = unknown ? (SPELLED[unknown.toLowerCase()] ?? capital(unknown)) : "the language of this file";
+    return { kind: "say", text: `I can't write ${name}. I only know HTML, CSS, JavaScript and Python.\n\nFor other languages, choose another model in **Settings**.` };
+  }
   const styles = findStyles(rest);
   if (styles.length && !isCode && (asked || !/\b(?:add|create|build|insert|generate|put|an?)\b/i.test(rest.replace(/\badd (?:a |some )?(?:border|shadow|padding|margin|space)/gi, "").replace(/\b(?:a|an) (?=(?:border|shadow|bit|little|light|dark|bigger|larger|smaller))/gi, "")))) {
     return asked ? { kind: "say", text: `You can do that with this CSS:\n\`\`\`\n${writeStyles(styles)}\n\`\`\`` } : { kind: "style", styles };
   }
-  const fresh = MAKES_NEW.test(rest);
   if (functions.length && !fresh && (isCode || strongest(functions) > strongest(pages))) {
-    const topic = [...functions].sort((a, b) => b.strength - a.strength)[0].topic;
+    const topic = [...functions].sort((a, b) => b.chance - a.chance)[0].topic;
     if (asked) return { kind: "say", text: `Here's a way to write code that ${topic.does}:\n\`\`\`\n${writeFunction(topic, details, language, true)}\n\`\`\`` };
     return { kind: "function", topic, details, language };
   }
@@ -87,7 +114,12 @@ export function makePlan(request: string, openFile = ""): Plan {
   if (pages.length && (!isCode || !/\.(?:m?js|py)$/i.test(openFile))) return { kind: "page", topics: pages.map((p) => p.topic), details, fresh: false };
   const idea = findTopics(rest, IDEAS)[0];
   if (asked && idea) return { kind: "say", text: idea.topic.text };
-  return { kind: "say", text: /^\s*(?:hi|hello|hey|help|thanks|thank you)\b/i.test(request) ? HELP : `I don't know how to build that one.\n\n${HELP}` };
+  const [maybe] = [...recognize(rest, PAGE_TOPICS, UNSURE), ...recognize(rest, FUNCTION_TOPICS, UNSURE)].sort((a, b) => b.chance - a.chance);
+  if (maybe) {
+    const { topic } = maybe;
+    return { kind: "say", text: `I'm not sure what you mean. Did you want ${"name" in topic ? `${topic.name}? If so, say "add ${topic.name}"` : `code that ${topic.does}? If so, say "write a function that ${topic.does}"`}.\n\nSend "help" to see everything I can build.` };
+  }
+  return { kind: "say", text: `I don't know how to build that one.\n\n${HELP}` };
 }
 
 // ---- Choosing and changing a file ----

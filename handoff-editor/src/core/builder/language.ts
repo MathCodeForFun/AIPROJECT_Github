@@ -2,7 +2,7 @@
 
 export interface Topic {
   id: string;
-  /** Ways to ask for it. A request matches when it has every word of one of these, in any order and form. */
+  /** Short ways to ask for it. The model learns from these, and findTopics matches them word by word. */
   phrases: string[];
   /** Other topics that are already part of this one, such as the button in a to-do list. */
   covers?: string[];
@@ -20,7 +20,7 @@ export interface Details {
   items: string[];
 }
 
-const COLORS = "aqua beige black blue brown coral crimson cyan gold gray green grey indigo ivory khaki lavender lime magenta maroon navy olive orange orchid pink plum purple red salmon silver tan teal tomato turquoise violet white yellow".split(" ");
+export const COLORS = "aqua beige black blue brown coral crimson cyan gold gray green grey indigo ivory khaki lavender lime magenta maroon navy olive orange orchid pink plum purple red salmon silver tan teal tomato turquoise violet white yellow".split(" ");
 /** Shades that CSS has a name for. */
 const SHADES = new Set("lightblue lightgreen lightgray lightgrey lightpink lightyellow lightcyan lightcoral lightsalmon darkblue darkgreen darkred darkgray darkgrey darkorange darkcyan darkmagenta darkviolet darkorchid darkkhaki darksalmon darkturquoise".split(" "));
 
@@ -48,7 +48,7 @@ const spelling = (text: string) =>
 export const words = (text: string) => spelling(text).match(/[a-z0-9]+/g) ?? [];
 
 /** Whether two words differ by one typing mistake. */
-function nearly(a: string, b: string): boolean {
+export function nearly(a: string, b: string): boolean {
   if (Math.abs(a.length - b.length) > 1) return false;
   let i = 0;
   while (i < a.length && a[i] === b[i]) i++;

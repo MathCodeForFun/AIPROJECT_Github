@@ -244,7 +244,7 @@ export const PAGE_TOPICS: PageTopic[] = [
     id: "countdown",
     name: "a countdown timer",
     phrases: ["countdown", "count down", "timer", "countdown timer"],
-    covers: ["button", "counter"],
+    covers: ["button"],
     about: "setInterval takes one second off at a time, and clearInterval stops it at zero.",
     mark: 'id="countdown"',
     make: (d) => {

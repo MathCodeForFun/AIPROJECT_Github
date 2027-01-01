@@ -10,7 +10,7 @@ export const MODELS = {
   "openrouter/free": "Any free model (OpenRouter picks)",
   "claude-opus-5-6": "Claude Opus 5.6 (paid, most capable)",
   "claude-sonnet-5-6": "Claude Sonnet 5.6 (paid, about half the price)",
-  "code-builder": "Code Builder (built in, basic, no key needed)",
+  "code-builder": "Code Builder (small built-in model, no key needed)",
 } as const;
 export type Model = keyof typeof MODELS;
 export const DEFAULT_MODEL: Model = "z-ai/glm-5.3:free";

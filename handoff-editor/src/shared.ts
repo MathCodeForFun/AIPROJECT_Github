@@ -28,34 +28,8 @@ export const serviceOf = (model: Model): Service => (model.startsWith("claude-")
 /** Opened by itself when a project has one at its top level. */
 export const DEFAULT_FILE = "index.html";
 
-/** The "Client ID" of your GitHub OAuth app. It isn't a secret. The README explains how to get one. */
-export const GITHUB_CLIENT_ID: string = "Ov23liOz65mdc6Buh0Lg";
-
-export interface GitHubCode {
-  code: string;
-  /** Seconds to wait before looking whether the code was entered. */
-  interval: number;
-}
-export interface GitHubRepo {
-  name: string;
-  private: boolean;
-}
-/** Where auto-commits go, so unfinished work never reaches the user's own branches by itself. */
-export const BACKUP_BRANCH = "handoff-drafts";
-export interface GitHubBackup {
-  /** The new commit, if one was needed. */
-  url?: string;
-  /** Files that may hold secrets, which are never committed automatically. */
-  leftOut: string[];
-}
-export interface GitHubChange {
-  path: string;
-  what: "new" | "edited" | "deleted";
-}
-
 export interface AppState {
-  root: string;  /** Who is signed in, and which repository is open, if any. */
-  github: { user?: string; repo?: string; branch?: string };
+  root: string;
   mode: Mode;
   model: Model;
   effort: Effort;

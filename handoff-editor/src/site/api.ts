@@ -17,7 +17,7 @@ export class ApiError extends Error {
 export const KEY_NOTE = "The key is sent only to the service it belongs to. This page keeps it in memory and forgets it when you reload or close the page.";
 
 const browserFiles = { root: "Files in this browser", files: new BrowserFiles(localStorage) };
-const session = new Session(browserFiles, true, localStorage);
+const session = new Session(browserFiles, true);
 
 // Give visitors something to try, once. "1" marks those who only got the older hello.js.
 const SEEN = "handoff:seen";

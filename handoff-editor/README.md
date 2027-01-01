@@ -88,7 +88,7 @@ This makes `dist-site`, a version that runs entirely in the page. Upload that fo
 - The AI can't run commands.
 - Each visitor pastes their own API key, which goes only to the service it belongs to. Never put a key in the site's files, because anyone could read it.
 
-`dist-site/_headers` holds the site's security rules, and `dist-site/_redirects` passes GitHub sign-in requests on to GitHub. Both are in Netlify's format, and another host may need them set up differently.
+`dist-site/_headers` holds the site's security rules in Netlify's format. Another host may need them set up differently.
 
 ## Work on Handoff itself
 

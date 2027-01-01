@@ -22,12 +22,9 @@ const inThePage = {
   },
 };
 
-// GitHub's sign-in doesn't answer web pages directly, so Netlify passes these two requests on.
-const siteRedirects = "/github/device https://github.com/login/device/code 200\n/github/token https://github.com/login/oauth/access_token 200\n";
-
-// Netlify reads this file. The page may only talk to its own site, the AI services and GitHub.
+// Netlify reads this file. The page may only talk to the AI services.
 // Rules from every matching path are added together, so /* must not hold any that the preview has to relax.
-const pageRules = "default-src 'none'; script-src 'self'; connect-src 'self' https://api.anthropic.com https://openrouter.ai https://api.github.com; style-src 'self' 'unsafe-inline'; img-src data:; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const pageRules = "default-src 'none'; script-src 'self'; connect-src https://api.anthropic.com https://openrouter.ai; style-src 'self' 'unsafe-inline'; img-src data:; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 // The preview runs the visitor's code, so it is cut off from the editor. src/server/app.ts has the local copy.
 const previewRules = "sandbox allow-scripts allow-forms allow-modals; default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self'";
 const siteHeaders = [
@@ -43,10 +40,10 @@ if (process.argv.includes("--site")) {
     .replace(/\s*<meta name="handoff-token"[^>]*>/, "")
     .replace("Open another folder", "Open a folder, or add and download files")
     .replace("The AI edits files itself, and asks before running commands.", "The AI edits files itself. You can undo its changes.");
-  await Promise.all([writeFile("dist-site/index.html", html), writeFile("dist-site/_headers", siteHeaders), writeFile("dist-site/_redirects", siteRedirects),...["style.css", "run.html"].map((name) => copyFile(`src/web/${name}`, `dist-site/${name}`))]);
+  await Promise.all([writeFile("dist-site/index.html", html), writeFile("dist-site/_headers", siteHeaders), ...["style.css", "run.html"].map((name) => copyFile(`src/web/${name}`, `dist-site/${name}`))]);
 } else if (process.argv.includes("--tests")) {
   await rm("dist-test", { recursive: true, force: true });
-  await build({ ...node, entryPoints: ["test/unit.test.ts", "test/server.test.ts", "test/site.test.ts", "test/openrouter.test.ts", "test/github.test.ts"], outdir: "dist-test", sourcemap: true });
+  await build({ ...node, entryPoints: ["test/unit.test.ts", "test/server.test.ts", "test/site.test.ts", "test/openrouter.test.ts"], outdir: "dist-test", sourcemap: true });
 } else {
   await rm("dist", { recursive: true, force: true });
   await Promise.all([

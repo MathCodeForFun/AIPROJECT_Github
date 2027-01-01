@@ -19,26 +19,6 @@ To rename or delete a file, right-click it in the list or use the **⋯** button
 
 **Run** shows an HTML page, or the output of a JavaScript file, below your code. The code is sealed off from the editor. It can't load the project's images, and scripts can't import other project files.
 
-## Edit a GitHub repository
-
-Click **GitHub**, sign in with the code it shows you, and pick a repository. This needs a one-time setup, described below.
-
-- Your changes stay drafts until you click **Commit**. All of them go into one commit.
-- **Auto-commit**, below the file list, copies your drafts to a branch called `handoff-drafts` about 2 minutes after your last change. It's off until you turn it on for a repository, and leaves out files that usually hold secrets. Your changes stay drafts, so click **Commit** when they're ready for your own branch.
-- To leave the current branch as it is, type a new branch name when you commit.
-- If someone else changed the same file, Handoff refuses to overwrite it and asks for a new branch.
-- Drafts are kept in the browser on the website, or in the `.handoff` folder in your home folder on your own computer. The sign-in itself is only kept in memory.
-- Commands can't run on a GitHub repository, because its files aren't on your computer.
-
-### Set up GitHub sign-in
-
-The owner of the site does this once:
-
-1. On GitHub, open **Settings > Developer settings > OAuth apps** and click **New OAuth app**.
-2. Enter a name and your site's address. Use the site's address as the callback URL too. Handoff doesn't use it.
-3. Tick **Enable Device Flow** and register the app.
-4. Copy the **Client ID** into `GITHUB_CLIENT_ID` in `src/shared.ts`. It isn't a secret. Never put a client secret in the code.
-
 ## Connect the chat
 
 You can edit without an account. The chat needs an API key from one of these services. Choose the model in **Settings**.

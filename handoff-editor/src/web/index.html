@@ -19,9 +19,8 @@
       <label title="The AI edits files itself, and asks before running commands."><input type="radio" name="mode" value="auto"><span>Auto</span></label>
     </fieldset>
     <div class="top-end">
-      <button id="commit" title="Save your changes to GitHub" hidden>Commit</button>
-      <button id="github" class="plain" title="Edit files from a GitHub repository">GitHub</button>
-      <button id="settings" class="plain">Settings</button>    </div>
+      <button id="settings" class="plain">Settings</button>
+    </div>
   </header>
 
   <nav class="files" aria-label="Files">
@@ -30,10 +29,7 @@
       <button id="new-file" class="plain" title="New file" aria-label="New file">+</button>
     </div>
     <div id="tree"></div>
-    <div id="auto" hidden>
-      <label class="check"><input id="auto-commit" type="checkbox" role="switch"> Auto-commit</label>
-      <div id="auto-status" role="status"></div>
-    </div>  </nav>
+  </nav>
 
   <main class="work">
     <div class="tabs-row">

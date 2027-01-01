@@ -6,3 +6,6 @@ dist-site/
 handoff-netlify.zip
 .env
 .env.*
+
+# Local Netlify folder
+.netlify

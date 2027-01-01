@@ -1,7 +1,7 @@
 import type { Hunk } from "../core/diff";
 import type { Offer } from "../core/patterns";
 import { runKind } from "../core/run";
-import { AppState, Approval, DEFAULT_FILE, FinishRequest, Mode, MODELS, OneOffResult, Proposal, SERVICES, serviceOf } from "../shared";
+import { AppState, Approval, DEFAULT_FILE, FinishRequest, MODELS, OneOffResult, Proposal, SERVICES, serviceOf } from "../shared";
 import { api, ApiError, chat, KEY_NOTE } from "./api";
 import { $, ask, el, markdown } from "./dom";
 import { Editor } from "./editor";
@@ -311,7 +311,6 @@ function render() {
   $("folder").textContent = state.root.split(/[\\/]/).filter(Boolean).at(-1) ?? state.root;
   $("folder").title = `${state.root}\nOpen another folder`;
   renderGitHub();
-  for (const radio of document.querySelectorAll<HTMLInputElement>("#modes input")) radio.checked = radio.value === state.mode;
   document.title = `${$("folder").textContent} - Handoff`;
   renderComposer();
   renderTabs();
@@ -496,7 +495,9 @@ $("stop").onclick = () => void guard(() => api("cancel"));
 $("fill").onclick = () => editor.active && void oneOff("Filling the gaps", "fill", { path: editor.active.path });
 $("run").onclick = () =>
   void guard(async () => {
-    const { path } = editor.active!;
+    if (!editor.active) throw new Error("Open a file first, then click Run.");
+    const { path } = editor.active;
+    if (!runKind(path)) throw new Error(`${path} can't be run here. Run works with HTML and JavaScript files.`);
     await editor.saveAll();
     await runFile(path);
   });
@@ -514,16 +515,6 @@ $("new-chat").onclick = () =>
     await api("newChat");
     log.replaceChildren();
   });
-$("modes").addEventListener("change", (event) =>
-  void guard(async () => {
-    try {
-      state = await api<AppState>("mode", { mode: (event.target as HTMLInputElement).value as Mode });
-      editor.setAi(state.mode !== "manual");
-    } finally {
-      render();
-    }
-  }),
-);
 window.addEventListener("focus", () => void guard(() => Promise.all([editor.refresh(), loadFiles()])));
 window.addEventListener("beforeunload", (event) => {
   if (editor.tabs.some((tab) => editor.unsaved(tab))) event.preventDefault();

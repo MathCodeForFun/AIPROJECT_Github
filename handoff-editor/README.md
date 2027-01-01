@@ -90,6 +90,20 @@ This makes `dist-site`, a version that runs entirely in the page. Upload that fo
 
 `dist-site/_headers` holds the site's security rules in Netlify's format. Another host may need them set up differently.
 
+### Let visitors sign in with GitHub
+
+Signing in is optional, and for now it only shows the visitor's GitHub username. Files still stay in their browser. Handoff asks for no access to repositories.
+
+This needs Netlify to build the site from your repository, because it runs the code in `netlify/functions`. Uploading `dist-site` by hand leaves that out. To set it up once:
+
+1. On GitHub, open **Settings > Developer settings > OAuth apps** and click **New OAuth app**.
+2. Enter your site's address as the homepage, and the same address followed by `/auth/callback` as the callback URL, such as `https://your-site.netlify.app/auth/callback`.
+3. Register the app, then click **Generate a new client secret**.
+4. In Netlify, open your project's environment variables and add `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. Never put the secret in the code.
+5. Deploy the site again, so it picks them up.
+
+A sign-in lasts 30 days. Replacing the client secret signs everyone out. If a sign-in fails, the reason is in Netlify's log for the `auth` function.
+
 ## Work on Handoff itself
 
 ```
@@ -101,3 +115,4 @@ npm test
 - `src/server`: files, the chatbot and its tools, and the local web server
 - `src/web`: the page
 - `src/site`: what the website uses in place of the local server
+- `netlify/functions`: GitHub sign-in for the website
